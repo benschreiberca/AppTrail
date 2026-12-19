@@ -1,0 +1,107 @@
+import Foundation
+
+@main struct BarTrailTests {
+  @MainActor static func main() async throws {
+    let fm = FileManager.default
+    let root = Bundle.main.bundleURL.appendingPathComponent("bar-Suite-" + UUID().uuidString)
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+    func sibling(_ name: String, id: String) throws {
+      let contents = root.appendingPathComponent(name + ".app/Contents")
+      let binary = contents.appendingPathComponent("MacOS/" + name)
+      try fm.createDirectory(
+        at: binary.deletingLastPathComponent(), withIntermediateDirectories: true)
+      let info = [
+        "CFBundleIdentifier": id, "CFBundleExecutable": name, "CFBundlePackageType": "APPL",
+      ]
+      try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+        .write(to: contents.appendingPathComponent("Info.plist"))
+      try Data().write(to: binary)
+      try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+    }
+    try sibling("Trail", id: "local.trail.Trail")
+    try sibling("AppTrail", id: "wrong.identifier")
+    try sibling("Other", id: "local.trail.ClipTrail")
+    try fm.createSymbolicLink(
+      at: root.appendingPathComponent("ClipTrail.app"),
+      withDestinationURL: root.appendingPathComponent("Other.app"))
+    let siblings = BarApp.siblings(in: root)
+    precondition(siblings.map(\.id) == ["local.trail.Trail"])
+    let catalog = [
+      BarApp(id: "test.A", name: "Amber", url: URL(fileURLWithPath: "/fake/Amber.app")),
+      BarApp(id: "test.B", name: "Blue", url: URL(fileURLWithPath: "/fake/Blue.app")),
+    ]
+    let model = BarModel(apps: catalog)
+    var exercised = Set<String>()
+    @MainActor @discardableResult func apply(
+      _ command: String, _ args: Object = [:], reject: Bool = false
+    ) -> Object {
+      let before = model.state
+      let name = "bartrail_" + command
+      exercised.insert(name)
+      let answer = model.handle(name, args)
+      precondition(JSONSerialization.isValidJSONObject(answer))
+      precondition((answer["error"] != nil) == reject, "\(command) \(args) => \(answer)")
+      if reject { precondition(before == model.state, "Invalid edits must be atomic") }
+      return answer
+    }
+    let initial = apply("status")
+    precondition(initial["collapsed"] as? Bool == false)
+    let apps = apply("apps", ["search": "AMb"])["apps"] as! [Object]
+    precondition(apps.count == 1 && apps[0]["bundleID"] as? String == "test.A")
+    precondition(!String(describing: apps).contains("/fake"))
+    let first = apply("create_group", ["name": " Focus "])["groupID"] as! String
+    let second = apply("create_group", ["name": "Music"])["groupID"] as! String
+    apply("create_group", ["name": "focus"], reject: true)
+    apply("create_group", ["name": "  "], reject: true)
+    apply("edit_group", ["groupID": second, "position": 1, "symbol": "star", "name": "Audio"])
+    precondition(model.state.groups.map(\.name) == ["Audio", "Focus"])
+    apply("edit_group", ["groupID": first, "visible": false, "position": 0], reject: true)
+    apply("edit_group", ["groupID": first, "symbol": "unknown"], reject: true)
+    apply("add_app", ["groupID": first, "bundleID": "/fake/Amber.app"], reject: true)
+    for id in ["test.A", "test.B"] { apply("add_app", ["groupID": first, "bundleID": id]) }
+    apply("add_app", ["groupID": first, "bundleID": "test.A"], reject: true)
+    apply("edit_app", ["groupID": first, "bundleID": "test.B", "position": 1, "visible": false])
+    precondition(model.state.groups[1].members.map(\.id) == ["test.B", "test.A"])
+    precondition(model.state.groups[1].visibleMembers.map(\.id) == ["test.A"])
+    apply("edit_app", ["groupID": first, "bundleID": "test.A", "position": 3], reject: true)
+    apply("edit_group", ["groupID": first, "visible": false])
+    precondition(model.state.visibleGroups.map(\.name) == ["Audio"])
+    precondition((apply("status")["groups"] as? [Object])?.count == 2)
+    apply("edit_group", ["groupID": first, "visible": true])
+    for style in ["names", "icons", "both", "compact"] {
+      apply("settings", ["style": style])
+      precondition(model.state.style.rawValue == style)
+    }
+    for args: Object in [
+      ["style": "bad"], ["collapsed": 1], ["delay": true], ["delay": 2.4],
+      ["delay": 121], ["delay": -1], ["unknown": "field"],
+    ] {
+      apply("settings", args, reject: true)
+    }
+    precondition(model.state.separateMenus.isEmpty)
+    apply("settings", ["style": "names"])
+    precondition(model.state.separateMenus.map(\.name) == ["Audio", "Focus"])
+    apply("settings", ["delay": 1, "collapsed": false])
+    try await Task.sleep(for: .milliseconds(1150))
+    precondition(model.state.collapsed)
+    apply("settings", ["collapsed": true, "delay": 8])
+    precondition(model.state.collapsed && model.state.delay == 8)
+    let saved = try JSONEncoder().encode(model.state)
+    let restored = try JSONDecoder().decode(BarState.self, from: saved)
+    precondition(!restored.collapsed && restored.groups == model.state.groups)
+    apply("settings", ["enabled": false])
+    precondition(!model.state.collapsed && model.state.visibleGroups.isEmpty)
+    apply("settings", ["collapsed": true], reject: true)
+    apply("settings", ["enabled": true, "delay": 0])
+    precondition(model.state.visibleGroups.count == 2)
+    apply("remove_app", ["groupID": first, "bundleID": "test.B"])
+    precondition(model.state.groups[1].members.map(\.id) == ["test.A"])
+    apply("delete_group", ["groupID": second])
+    apply("delete_group", ["groupID": second], reject: true)
+    precondition(model.state.groups.map(\.name) == ["Focus"])
+    precondition(Set(utilityTools.map(\.name)) == exercised)
+    precondition(model.handle("bartrail_launch", ["bundleID": "test.A"])["error"] != nil)
+    print("BarTrail group edits, visibility, recovery, persistence and MCP coverage passed")
+  }
+}

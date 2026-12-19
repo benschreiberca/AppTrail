@@ -3,12 +3,23 @@ import Foundation
 
 typealias Object = [String: Any]
 enum Channel {
+  #if BARTRAIL
+    static let appName = "BarTrail"
+  #elseif CLIPTRAIL
+    static let appName = "ClipTrail"
+  #elseif WINDOWTRAIL
+    static let appName = "WindowTrail"
+  #elseif LAUNCHER
+    static let appName = "Trail"
+  #else
+    static let appName = "AppTrail"
+  #endif
   static var path: String {
-    #if TESTING || INTEGRATION
+    #if TESTING || INTEGRATION || SUITE_TESTS
       if let test = ProcessInfo.processInfo.environment["APPTRAIL_TEST_SOCKET"] { return test }
     #endif
     return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-      "Library/Application Support/AppTrail/control.sock"
+      "Library/Application Support/\(appName)/control.sock"
     ).path
   }
   static func address(_ op: (UnsafePointer<sockaddr>, socklen_t) -> Int32) -> Int32 {
@@ -77,6 +88,11 @@ enum Channel {
 
 #if BRIDGE
   @main struct Bridge {
+    #if SUITE_AGENT
+    static let tools = utilityTools.map(\.schema)
+    static let version = "1.0"
+    #else
+    static let version = "1.3"
     static func tool(
       _ suffix: String, _ description: String, _ fields: [String: String] = [:],
       required: [String] = [], read: Bool = false
@@ -125,6 +141,7 @@ enum Channel {
         "request_undo", "Ask the user to restore the last batch. Requires confirmation in AppTrail."
       ),
     ]
+    #endif
     static func main() {
       while let line = readLine() {
         autoreleasepool {
@@ -143,12 +160,12 @@ enum Channel {
           var answer: Object = ["jsonrpc": "2.0", "id": id]
           switch request["method"] as? String {
           case "initialize":
-            let version = params["protocolVersion"] as? String ?? ""
+            let requested = params["protocolVersion"] as? String ?? ""
             answer["result"] = [
               "protocolVersion": ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"].contains(
-                version) ? version : "2025-11-25",
+                requested) ? requested : "2025-11-25",
               "capabilities": ["tools": ["listChanged": false]],
-              "serverInfo": ["name": "AppTrail", "version": "1.3"],
+              "serverInfo": ["name": Channel.appName, "version": version],
             ]
           case "ping": answer["result"] = Object()
           case "tools/list": answer["result"] = ["tools": tools]
@@ -160,10 +177,19 @@ enum Channel {
               Channel.send(1, answer)
               return
             }
+            #if SUITE_AGENT
+            guard (params["arguments"] == nil || params["arguments"] is Object),
+              utilityTools.first(where: { $0.name == name })?.accepts(params["arguments"] as? Object ?? [:]) == true
+            else {
+              answer["error"] = ["code": -32602, "message": "Invalid tool arguments"]
+              Channel.send(1, answer)
+              return
+            }
+            #endif
             let response =
               Channel.call(["name": name, "arguments": params["arguments"] as? Object ?? [:]]) ?? [
                 "error":
-                  "Open AppTrail and enable Agent access for this session, or retry if the app is busy."
+                  "Open \(Channel.appName) and enable MCP access for this session, or retry if the app is busy."
               ]
             let text =
               String(

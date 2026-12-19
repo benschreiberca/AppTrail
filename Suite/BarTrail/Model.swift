@@ -1,0 +1,272 @@
+import Combine
+import Foundation
+
+struct BarApp: Identifiable {
+  let id: String
+  let name: String
+  let url: URL
+
+  func matches(_ search: String) -> Bool {
+    search.isEmpty || name.localizedCaseInsensitiveContains(search)
+      || id.localizedCaseInsensitiveContains(search)
+  }
+
+  static func siblings(in folder: URL) -> [BarApp] {
+    let expected = [
+      "Trail": "local.trail.Trail", "AppTrail": "local.apptrail.Uninstaller",
+      "ClipTrail": "local.trail.ClipTrail", "WindowTrail": "local.trail.WindowTrail",
+    ]
+    return expected.compactMap { name, id in
+      let url = folder.appendingPathComponent(name + ".app")
+      guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+        values.isDirectory == true, values.isSymbolicLink != true,
+        let bundle = Bundle(url: url), bundle.bundleIdentifier == id,
+        let executable = bundle.executableURL,
+        FileManager.default.isExecutableFile(atPath: executable.path),
+        executable.resolvingSymlinksInPath().path.hasPrefix(
+          url.resolvingSymlinksInPath().path + "/Contents/MacOS/")
+      else { return nil }
+      return BarApp(id: id, name: name, url: url)
+    }
+  }
+
+  static func installed() -> [BarApp] {
+    let fm = FileManager.default
+    var found: [String: BarApp] = [:]
+    func inspect(_ folder: URL, depth: Int) {
+      let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]
+      let urls = try? fm.contentsOfDirectory(
+        at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
+      for url in urls ?? [] {
+        guard let values = try? url.resourceValues(forKeys: keys), values.isDirectory == true,
+          values.isSymbolicLink != true
+        else { continue }
+        if url.pathExtension.lowercased() == "app" {
+          guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier, !id.isEmpty,
+            bundle.executableURL != nil, found[id] == nil
+          else { continue }
+          found[id] = BarApp(id: id, name: url.deletingPathExtension().lastPathComponent, url: url)
+        } else if depth > 0 && values.isPackage != true {
+          inspect(url, depth: depth - 1)
+        }
+      }
+    }
+    for root in [
+      URL(fileURLWithPath: "/System/Applications"), URL(fileURLWithPath: "/Applications"),
+      fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
+    ] {
+      inspect(root, depth: 1)
+    }
+    for app in siblings(in: Bundle.main.bundleURL.deletingLastPathComponent()) {
+      found[app.id] = app
+    }
+    return found.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  }
+}
+
+struct BarMember: Codable, Equatable, Identifiable {
+  let id: String
+  var visible = true
+}
+
+struct BarGroup: Codable, Equatable, Identifiable {
+  static let symbols = [
+    "folder", "star", "briefcase", "music.note", "hammer", "bubble.left.and.bubble.right",
+    "gamecontroller", "camera", "heart", "globe", "book", "bolt",
+  ]
+  var id = UUID().uuidString
+  var name: String
+  var symbol = "folder"
+  var visible = true
+  var members: [BarMember] = []
+  var visibleMembers: [BarMember] { members.filter(\.visible) }
+}
+
+struct BarState: Codable, Equatable {
+  enum Style: String, Codable, CaseIterable { case compact, names, icons, both }
+  var enabled = true
+  var collapsed = false
+  var delay = 0
+  var style = Style.compact
+  var groups: [BarGroup] = []
+  var visibleGroups: [BarGroup] { enabled ? groups.filter(\.visible) : [] }
+  var separateMenus: [BarGroup] { style == .compact ? [] : visibleGroups }
+
+  // A new session always starts with a narrow, movable divider.
+  enum CodingKeys: String, CodingKey { case enabled, delay, style, groups }
+}
+
+@MainActor final class BarModel: ObservableObject {
+  private static let key = "BarTrail.settings.v1"
+  private let defaults: UserDefaults?
+  @Published private(set) var state: BarState
+  @Published var apps: [BarApp]
+  @Published var notice: String?
+  var changed: (() -> Void)?
+  private var autoHide: Task<Void, Never>?
+
+  init(apps: [BarApp] = [], defaults: UserDefaults? = nil) {
+    self.apps = apps
+    self.defaults = defaults
+    state =
+      defaults?.data(forKey: Self.key).flatMap {
+        try? JSONDecoder().decode(BarState.self, from: $0)
+      } ?? BarState()
+  }
+
+  func app(_ id: String) -> BarApp? { apps.first { $0.id == id } }
+
+  func status() -> Object {
+    let groups: [Object] = state.groups.enumerated().map { index, group in
+      let members: [Object] = group.members.enumerated().map { i, member in
+        let item = app(member.id)
+        return [
+          "bundleID": member.id, "visible": member.visible, "name": item?.name ?? member.id,
+          "available": item != nil, "position": i + 1,
+        ]
+      }
+      return [
+        "groupID": group.id, "name": group.name, "symbol": group.symbol, "visible": group.visible,
+        "position": index + 1, "members": members,
+      ]
+    }
+    return [
+      "enabled": state.enabled, "collapsed": state.collapsed, "delay": state.delay,
+      "style": state.style.rawValue, "groups": groups, "symbols": BarGroup.symbols,
+    ]
+  }
+
+  @discardableResult func perform(_ action: String, _ args: Object) -> Object {
+    let result = handle("bartrail_" + action, args)
+    notice = result["error"] as? String
+    return result
+  }
+
+  private func scheduleHide() {
+    autoHide?.cancel()
+    guard state.enabled, !state.collapsed, (1...120).contains(state.delay) else { return }
+    let delay = state.delay
+    autoHide = Task { [weak self] in
+      do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+      guard !Task.isCancelled else { return }
+      self?.perform("settings", ["collapsed": true])
+    }
+  }
+
+  func handle(_ name: String, _ args: Object) -> Object {
+    guard let tool = utilityTools.first(where: { $0.name == name }),
+      tool.accepts(args)
+    else { return ["error": "Unknown action or invalid arguments."] }
+    var next = state
+    var result: Object = ["ok": true]
+    func validName(_ raw: String, excluding id: String? = nil) -> String? {
+      let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard (1...24).contains(value.count), value.utf8.count <= 160,
+        value.rangeOfCharacter(from: .controlCharacters) == nil,
+        !next.groups.contains(where: {
+          $0.id != id && $0.name.localizedCaseInsensitiveCompare(value) == .orderedSame
+        })
+      else { return nil }
+      return value
+    }
+    let invalidName: Object = ["error": "Choose a unique name of 1 to 24 characters."]
+    switch name {
+    case "bartrail_status": return status()
+    case "bartrail_apps":
+      let search = args["search"] as? String ?? ""
+      return [
+        "apps": apps.filter { $0.matches(search) }.map { ["bundleID": $0.id, "name": $0.name] }
+      ]
+    case "bartrail_settings":
+      guard !args.isEmpty else { return ["error": "Choose at least one setting."] }
+      if let value = args["enabled"] as? Bool {
+        next.enabled = value
+        if !value { next.collapsed = false }
+      }
+      if let value = args["collapsed"] as? Bool {
+        guard next.enabled || !value else {
+          return ["error": "Enable BarTrail before hiding icons."]
+        }
+        next.collapsed = value
+      }
+      if let delay = args["delay"] as? Int {
+        guard (0...120).contains(delay) else {
+          return ["error": "Use a delay from 0 to 120 seconds."]
+        }
+        next.delay = delay
+      }
+      if let value = args["style"] as? String {
+        guard let style = BarState.Style(rawValue: value) else {
+          return ["error": "Choose compact, names, icons or both."]
+        }
+        next.style = style
+      }
+    case "bartrail_create_group":
+      guard next.groups.count < 24 else { return ["error": "You can have up to 24 groups."] }
+      guard let name = validName(args["name"] as? String ?? "") else { return invalidName }
+      let group = BarGroup(
+        name: name, symbol: BarGroup.symbols[next.groups.count % BarGroup.symbols.count])
+      next.groups.append(group)
+      result["groupID"] = group.id
+    default:
+      guard let id = args["groupID"] as? String,
+        let index = next.groups.firstIndex(where: { $0.id == id })
+      else { return ["error": "Group not found."] }
+      var group = next.groups[index]
+      let bundleID = args["bundleID"] as? String ?? ""
+      switch name {
+      case "bartrail_delete_group":
+        next.groups.remove(at: index)
+      case "bartrail_edit_group":
+        guard args.count > 1 else { return ["error": "Choose a group setting."] }
+        if let raw = args["name"] as? String {
+          guard let value = validName(raw, excluding: id) else { return invalidName }
+          group.name = value
+        }
+        if let symbol = args["symbol"] as? String {
+          guard BarGroup.symbols.contains(symbol) else {
+            return ["error": "Choose a symbol listed in status."]
+          }
+          group.symbol = symbol
+        }
+        if let visible = args["visible"] as? Bool { group.visible = visible }
+        let position = args["position"] as? Int ?? index + 1
+        guard (1...next.groups.count).contains(position) else {
+          return ["error": "Invalid group position."]
+        }
+        next.groups.remove(at: index)
+        next.groups.insert(group, at: position - 1)
+      case "bartrail_add_app":
+        guard app(bundleID) != nil else { return ["error": "Choose an installed app."] }
+        guard !group.members.contains(where: { $0.id == bundleID }) else {
+          return ["error": "This shortcut is already in the group."]
+        }
+        next.groups[index].members.append(BarMember(id: bundleID))
+      case "bartrail_edit_app", "bartrail_remove_app":
+        guard let i = group.members.firstIndex(where: { $0.id == bundleID }) else {
+          return ["error": "Shortcut not found."]
+        }
+        var member = next.groups[index].members.remove(at: i)
+        if name == "bartrail_edit_app" {
+          guard args.count > 2 else { return ["error": "Choose visibility or a new position."] }
+          if let visible = args["visible"] as? Bool { member.visible = visible }
+          let position = args["position"] as? Int ?? i + 1
+          guard (1...group.members.count).contains(position) else {
+            return ["error": "Invalid shortcut position."]
+          }
+          next.groups[index].members.insert(member, at: position - 1)
+        }
+      default: return ["error": "Unknown action."]
+      }
+    }
+    let resetTimer =
+      next.delay != state.delay || next.enabled != state.enabled || args["collapsed"] != nil
+    state = next
+    if let defaults, let data = try? JSONEncoder().encode(next) {
+      defaults.set(data, forKey: Self.key)
+    }
+    changed?()
+    if resetTimer { scheduleHide() }
+    return result
+  }
+}

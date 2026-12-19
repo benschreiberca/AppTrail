@@ -1,0 +1,30 @@
+# Connecting Trail to local MCP clients
+
+The launcher and each app have independent local stdio servers. Register the executables for the utilities you actually use. They work with clients that can launch a local MCP process. A hosted client requiring a remote HTTP endpoint needs a separate integration. Trail provides no network relay.
+
+## BarTrail example
+
+1. Launch BarTrail. Choose **MCP off · Set Up…**. Review the commands and copy the executable path.
+2. Register the executable with your client. These examples assume the suite is on your Desktop. Choose either example, or use your client's local server configuration.
+3. In BarTrail choose **Enable for This Session**. Refresh the client's tools if necessary.
+4. Try “Create a Design group, add Preview and switch to names with icons.” The request uses the installed app catalog, group creation, shortcut membership and style operations.
+5. Click **Turn Off** beside MCP or quit the utility to disconnect. Closing a utility window can leave the menu bar app running. Quitting Trail ends only the launcher session.
+
+```sh
+codex mcp add bartrail -- "$HOME/Desktop/Trail Suite/BarTrail.app/Contents/MacOS/bartrail-mcp"
+claude mcp add --transport stdio bartrail -- "$HOME/Desktop/Trail Suite/BarTrail.app/Contents/MacOS/bartrail-mcp"
+```
+
+| App | Binary in its Contents/MacOS folder | Available commands |
+| --- | --- | --- |
+| Trail | `trail-mcp` | `trail_status` lists the utilities and running state. `trail_request_open` requests local confirmation for an app by name. |
+| [BarTrail](BarTrail.md) | `bartrail-mcp` | Nine commands for installed apps, visibility, divider, timing, styles, groups, ordering and shortcuts |
+| [ClipTrail](ClipTrail.md) | `cliptrail-mcp` | Three commands for status, pause and settings. No clip contents or recording start. |
+| [WindowTrail](WindowTrail.md) | `windowtrail-mcp` | Five commands for status, shortcuts, layouts, apply and undo. Window actions require window control and macOS Accessibility. |
+| [AppTrail](Agents.md) | `apptrail-mcp` | Eleven commands for inventory, review, settings and locally confirmed requests |
+
+## Trust boundary
+
+The servers use separate Unix sockets in private per-app directories. While enabled, **any process running as the same Mac user** can make these calls. Your chosen client may send results to its model provider. Enable only the tools you need. Agent clients cannot turn on another app’s agent access or grant OS permissions.
+
+BarTrail agents can read the installed app catalog and change or delete shortcut groups. These settings persist. They cannot click other apps’ icons or launch shortcuts. WindowTrail agents can change shortcut assignments and move the focused window when window control is on. A clipboard agent cannot read history. AppTrail’s local confirmation remains required for Trash and undo.

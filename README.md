@@ -1,8 +1,38 @@
-# AppTrail
+# Trail for macOS
+
+Trail is a launcher and four independent native Swift apps. Start one utility, close the launcher and keep working. Each utility has its own controls, permission status and optional local MCP server.
+
+| App | Purpose | First step |
+| --- | --- | --- |
+| Trail | Open the other apps and see which are running | Keep all five bundles together |
+| AppTrail | Review installed apps, last use and associated files | Choose **Review Files** |
+| [WindowTrail](docs/WindowTrail.md) | Arrange and restore focused windows | Allow Accessibility and switch on window control |
+| [ClipTrail](docs/ClipTrail.md) | Search and pin recent plain text | Choose **Start Recording** when ready |
+| [BarTrail](docs/BarTrail.md) | Hide a section of the menu bar and arrange app shortcuts | Create a group or Command-drag the divider |
+
+## Build the complete suite
+
+Use macOS 14 or newer with current Apple command line developer tools and Python 3 for tests. The scripts build for the current CPU and sign locally. There are no package downloads.
+
+```sh
+./build-suite.sh
+./test.sh
+./test-agent.sh
+./test-suite.sh
+open ".build/Trail Suite/Trail.app"
+```
+
+Copy the entire **Trail Suite** folder to a stable location before granting permissions or connecting clients. Each app also works when launched directly. The parent checks the sibling bundle, ID and signature before launch. Local ad hoc signatures allow integrity checks but do not establish publisher identity. A rebuild may require reauthorization. If another AppTrail is already running, finish any pending undo there before quitting it and starting the suite copy.
+
+The first release covers core workflows. WindowTrail supports 13 layouts and per-window undo. ClipTrail keeps text only in memory, including pins, and starts paused. BarTrail uses a movable divider plus menus of app shortcuts. Other apps retain control of their original icons. The divider depends on available space and macOS behavior. Check the individual guides before retiring any existing utility.
+
+**Agents are off by default.** Register only the apps you want to control. [MCP setup and privacy](docs/SuiteAgents.md) covers 30 tools including all nine BarTrail controls. Neither the launcher nor any agent grants system permissions. No account, background login item, network service or telemetry is required.
+
+## AppTrail standalone
 
 A native Mac launcher and uninstaller built with Swift and SwiftUI. See when apps were last used, review associated files and move selected items to Trash. Optional local MCP tools let a compatible client prepare a review.
 
-## Build on macOS
+### Build AppTrail only
 
 Requires macOS 14 or later, Apple’s command line developer tools with a recent Swift compiler, and Python 3 for the optional protocol smoke test. No package downloads are needed. The build is ad hoc signed for local use.
 
@@ -15,7 +45,7 @@ open .build/AppTrail.app
 
 Copy the app to a stable location before granting any optional permissions. Local rebuilds can require reauthorization. Tests use disposable fixture files and exercise real macOS Trash and restore operations. No existing application is removed.
 
-## Use
+### Use AppTrail
 
 - **Launcher** lists eligible installed apps. Filter for running apps or sort by last use. Dates come from Spotlight, can be stale and may be unavailable. Running state is separate. **Open** launches the app. **Review Files** scans it. You can also drag in an app or choose one elsewhere.
 - **Review** groups app data, containers, preferences, caches, logs and related items. The magnifying glass reveals the path in Finder. Sizes are logical bytes. A dash means unavailable and ≥ indicates a partial sum. Results appear before size calculations or the background Spotlight search finish.
@@ -23,7 +53,7 @@ Copy the app to a stable location before granting any optional permissions. Loca
 - **Move to Trash…** asks for confirmation. Quit the target first. Support folders and containers may include projects, sign-ins or mail. Inspect them and keep backups. AppTrail rechecks the selection. If moving a selected app fails, it stops before moving its other files.
 - **Undo Last Removal** attempts to restore the latest batch before another removal or quitting. It skips occupied paths and changed items. Check partial results in Finder. AppTrail never empties Trash.
 
-## Permissions and limitations
+### AppTrail permissions and limitations
 
 The bottom strip stays visible across views. Full Disk Access is estimated using four protected Library directories. On means at least two checks succeeded and none were denied. Off means all conclusive checks were denied. Mixed results show Limited. Inconclusive results show Unknown. System Settings is authoritative. **Turn Off…** requests confirmation before resetting only this app’s Full Disk Access grant. This can interrupt the session and lose pending undo.
 

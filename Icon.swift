@@ -71,6 +71,72 @@ func render() {
   star(497, 517, 89)
   star(710, 737, 64)
 }
+// Draw the four suite icons from the same rounded tile, depth and highlight.
+func suiteIcon(_ app: String) {
+  let palette: [String: (Int, Int, Int)] = [
+    "Trail": (0x3177b5, 0x10294d, 0x71ffe4),
+    "WindowTrail": (0x7076ed, 0x302477, 0xb3eaff),
+    "ClipTrail": (0x129c99, 0x074c60, 0xb5fff0),
+    "BarTrail": (0xe69247, 0x953347, 0xffdda2),
+  ]
+  guard let (top, bottom, accent) = palette[app] else { fatalError("Unknown icon") }
+  func tile(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ tint: Int) {
+    let path = NSBezierPath(
+      roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r)
+    rgb(tint).setFill()
+    path.fill()
+  }
+  let base = NSBezierPath(
+    roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 191, yRadius: 191)
+  NSGraphicsContext.saveGraphicsState()
+  shadow(-16, 22, 0.32)
+  rgb(bottom).setFill()
+  base.fill()
+  NSGraphicsContext.restoreGraphicsState()
+  gradient(base, top, bottom)
+  NSColor.white.withAlphaComponent(0.24).setStroke()
+  base.lineWidth = 5
+  base.stroke()
+  NSGraphicsContext.saveGraphicsState()
+  shadow(-10, 17, 0.25)
+  switch app {
+  case "Trail":
+    func ridge(_ points: [(CGFloat, CGFloat)], _ color: Int) {
+      let path = NSBezierPath()
+      path.move(to: NSPoint(x: points[0].0, y: points[0].1))
+      for pt in points.dropFirst() { path.line(to: NSPoint(x: pt.0, y: pt.1)) }
+      path.lineCapStyle = .round
+      path.lineJoinStyle = .round
+      path.lineWidth = 78
+      rgb(color).setStroke()
+      path.stroke()
+    }
+    ridge([(242, 341), (460, 682), (641, 398)], 0xffffff)
+    ridge([(446, 341), (654, 572), (789, 341)], accent)
+    tile(659, 690, 93, 93, 47, accent)
+  case "WindowTrail":
+    tile(231, 281, 562, 462, 69, 0xffffff)
+    tile(269, 319, 210, 315, 29, 0x4447a1)
+    tile(511, 319, 244, 315, 29, 0x4447a1)
+    tile(520, 328, 226, 297, 22, accent)
+    for x in [282, 331, 380] { tile(CGFloat(x), 671, 26, 26, 13, 0x4946a6) }
+  case "ClipTrail":
+    tile(288, 226, 448, 536, 65, accent)
+    tile(321, 255, 382, 466, 40, 0xffffff)
+    tile(395, 682, 234, 114, 39, 0x06656c)
+    tile(430, 717, 164, 47, 22, accent)
+    for (y, w) in [(563, 259), (477, 259), (391, 162)] {
+      tile(382, CGFloat(y), CGFloat(w), 35, 17, 0x127c80)
+    }
+  default:
+    tile(222, 562, 580, 153, 63, 0xffffff)
+    for x in [272, 372, 472] { tile(CGFloat(x), 611, 55, 55, 28, 0xba5445) }
+    tile(629, 611, 118, 55, 27, 0xba5445)
+    tile(249, 318, 224, 174, 49, accent)
+    tile(529, 318, 246, 174, 49, 0xffffff)
+  }
+  NSGraphicsContext.restoreGraphicsState()
+}
 let dir = URL(fileURLWithPath: CommandLine.arguments[1])
 for n in [16, 32, 128, 256, 512] {
   for scale in [1, 2] {
@@ -83,7 +149,7 @@ for n in [16, 32, 128, 256, 512] {
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)!
     let factor = CGFloat(pixels) / 1024
     NSGraphicsContext.current!.cgContext.scaleBy(x: factor, y: factor)
-    render()
+    if CommandLine.arguments.count > 3 { suiteIcon(CommandLine.arguments[3]) } else { render() }
     NSGraphicsContext.restoreGraphicsState()
     let name = "icon_\(n)x\(n)" + (scale == 2 ? "@2x" : "") + ".png"
     try rep.representation(using: .png, properties: [:])!.write(

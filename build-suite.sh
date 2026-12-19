@@ -1,0 +1,43 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h}"
+folder=".build/Trail Suite"
+mkdir -p "$folder"
+flags=(-target "$(uname -m)-apple-macosx14.0" -swift-version 5 -parse-as-library -O -D SUITE_AGENT)
+./build.sh
+ditto .build/AppTrail.app "$folder/AppTrail.app"
+swiftc Icon.swift -o .build/trail-artwork
+
+for name in Trail WindowTrail ClipTrail BarTrail; do
+  kind=${(U)name}
+  if [[ "$name" == "Trail" ]]; then kind=LAUNCHER; fi
+  app="$folder/$name.app"
+  dst="$app/Contents"
+  mkdir -p "$dst/MacOS" "$dst/Resources" ".build/$name.iconset"
+  cat > "$dst/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>$name</string>
+  <key>CFBundleDisplayName</key><string>$name</string>
+  <key>CFBundleExecutable</key><string>$name</string>
+  <key>CFBundleIdentifier</key><string>local.trail.$name</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>$name.icns</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>
+PLIST
+  plutil -lint "$dst/Info.plist"
+  .build/trail-artwork ".build/$name.iconset" "$dst/Resources/$name.icns" "$name"
+  swiftc "${flags[@]}" -D "$kind" SuiteUI.swift AgentTransport.swift Suite/Shared/*.swift Suite/"$name"/*.swift -o "$dst/MacOS/$name"
+  bridge="$dst/MacOS/${(L)name}-mcp"
+  swiftc "${flags[@]}" -D "$kind" -D BRIDGE AgentTransport.swift Suite/Shared/UtilityTool.swift Suite/"$name"/Tools.swift -o "$bridge"
+  codesign --force --sign - --identifier "local.trail.$name.mcp" "$bridge"
+  codesign --force --sign - --identifier "local.trail.$name" "$app"
+  codesign --verify --strict --deep "$app"
+done
+echo "Built $PWD/$folder"
