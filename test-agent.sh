@@ -1,0 +1,8 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h}"
+mkdir -p .build
+swiftc -parse-as-library -D BRIDGE -D TESTING AgentTransport.swift -o .build/mcp-test
+python3 test_mcp.py
+swiftc -swift-version 5 -parse-as-library -D INTEGRATION AppTrail.swift ScanCore.swift SuiteUI.swift AgentTransport.swift AgentControl.swift AgentTests.swift -o .build/agent-test
+.build/agent-test
