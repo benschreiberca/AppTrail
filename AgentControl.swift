@@ -14,7 +14,7 @@
         let denied: Object = ["error": "Agent access is off."]
         let target: Product? = DispatchQueue.main.sync {
           guard let self, self.agentEnabled, self.agentEpoch == epoch,
-            input["name"] as? String == "apptrail_scan",
+            input["name"] as? String == "bentoclean_scan",
             let args = input["arguments"] as? Object, let id = args["bundleID"] as? String
           else { return nil }
           return self.uniqueApp(id)
@@ -36,7 +36,7 @@
       }
       if !agentEnabled {
         message =
-          "Couldn’t start local agent access. Check for another active copy of AppTrail or an unavailable private socket directory."
+          "Couldn’t start local agent access. Check for another active copy of BentoClean or an unavailable private socket directory."
       }
     }
     private func uniqueApp(_ id: String) -> Product? {
@@ -58,7 +58,7 @@
       guard agentEnabled else { return ["error": "Agent access is off."] }
       let args = request["arguments"] as? Object ?? [:]
       let name = request["name"] as? String ?? ""
-      if name == "apptrail_status" {
+      if name == "bentoclean_status" {
         var state: Object = [
           "diskAccessEstimate": access.rawValue, "agentAccess": true, "runningOnly": runningOnly,
           "sort": order.rawValue, "busy": busy || scanning != nil, "loading": loading,
@@ -72,7 +72,7 @@
         }
         return state
       }
-      if name == "apptrail_apps" {
+      if name == "bentoclean_apps" {
         let term = args["search"] as? String ?? ""
         let date = ISO8601DateFormatter()
         let apps: [Object] = products.filter {
@@ -93,17 +93,17 @@
         return ["error": "Finish the current operation or prompt first."]
       }
       switch name {
-      case "apptrail_refresh":
+      case "bentoclean_refresh":
         refresh()
         return ["result": "Refresh requested. Check status for completion."]
-      case "apptrail_request_open":
+      case "bentoclean_request_open":
         guard let id = args["bundleID"] as? String, let app = uniqueApp(id) else {
           return ["error": "No unique installed app for that bundle ID."]
         }
         NSApp.activate(ignoringOtherApps: true)
         agentOpen = app
         return ["result": "Waiting for local confirmation. No app launched."]
-      case "apptrail_settings":
+      case "bentoclean_settings":
         if let sort = args["sort"] as? String {
           guard
             let order = ["name": UsageOrder.alphabetical, "newest": .newest, "oldest": .oldest][
@@ -113,23 +113,23 @@
         }
         if let flag = args["runningOnly"] as? Bool { runningOnly = flag }
         return ["sort": order.rawValue, "runningOnly": runningOnly]
-      case "apptrail_review":
+      case "bentoclean_review":
         guard let id = args["bundleID"] as? String, let app = uniqueApp(id) else {
           return ["error": "No unique installed app for that bundle ID."]
         }
         scan(app.url)
         return ["result": "Review requested. Read status for the current review ID and items."]
-      case "apptrail_select", "apptrail_request_trash":
+      case "bentoclean_select", "bentoclean_request_trash":
         guard let report, args["reviewID"] as? String == reviewID.uuidString else {
           return ["error": "Review changed. Read status again."]
         }
-        if name == "apptrail_request_trash" {
+        if name == "bentoclean_request_trash" {
           guard !selected.isEmpty, !report.app.running, selected.isSubset(of: report.selectable())
           else { return ["error": "Quit the target and select only non-shared rows."] }
           NSApp.activate(ignoringOtherApps: true)
           agentRequested = true
           self.request()
-          return ["result": "Waiting for the user in AppTrail. Nothing moved."]
+          return ["result": "Waiting for the user in BentoClean. Nothing moved."]
         }
         guard let input = args["selection"] as? String else {
           return ["error": "Missing selection."]
@@ -149,15 +149,15 @@
           selected = chosen
         }
         return ["selectedCount": selected.count]
-      case "apptrail_permissions":
+      case "bentoclean_permissions":
         NSApp.activate(ignoringOtherApps: true)
         showSkipped = true
         return ["result": "Permissions panel opened. Only the user can change permissions."]
-      case "apptrail_request_undo":
+      case "bentoclean_request_undo":
         guard !last.isEmpty else { return ["error": "No batch to restore."] }
         NSApp.activate(ignoringOtherApps: true)
         agentUndo = true
-        return ["result": "Waiting for the user in AppTrail. Nothing restored."]
+        return ["result": "Waiting for the user in BentoClean. Nothing restored."]
       default: return ["error": "Unavailable tool or ambiguous application. Refresh the app list."]
       }
     }
@@ -166,7 +166,7 @@
   struct AgentPanel: View {
     @ObservedObject var model: Session
     var command: String {
-      Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/apptrail-mcp").path
+      Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/bentoclean-mcp").path
     }
     var body: some View {
       VStack(alignment: .leading, spacing: 15) {
@@ -176,7 +176,7 @@
           "An enabled session lets local processes running as you list apps and usage dates, inspect matches, change sorting and selection, and request a launch, removal or undo. Your agent may send results to its provider."
         ).fixedSize(horizontal: false, vertical: true)
         Text(
-          "Only you can confirm a move or restore, unlock shared data, or change permissions. Access ends when AppTrail quits."
+          "Only you can confirm a move or restore, unlock shared data, or change permissions. Access ends when BentoClean quits."
         ).fixedSize(horizontal: false, vertical: true)
         Divider()
         Text("MCP server command").font(.headline)

@@ -1,10 +1,10 @@
 import Foundation
 
-// Run with the testing transport only. Never touch the user's BarTrail data or menu.
+// Run with the testing transport only. Never touch the user's BentoBar data or menu.
 @main struct BarConnection {
   @MainActor static func main() async throws {
-    let path = "/tmp/trail-test-\(UUID().uuidString)/control.sock"
-    setenv("APPTRAIL_TEST_SOCKET", path, 1)
+    let path = "/tmp/bento-test-\(UUID().uuidString)/control.sock"
+    setenv("BENTOCLEAN_TEST_SOCKET", path, 1)
     precondition(Channel.path == path)
     defer {
       try? FileManager.default.removeItem(atPath: (path as NSString).deletingLastPathComponent)
@@ -26,6 +26,6 @@ import Foundation
       return test.terminationStatus
     }.value
     precondition(status == 0 && context.state.groups.isEmpty && context.state.style == .icons)
-    print("PASS — BarTrail MCP stdio to private socket and back, all nine tools")
+    print("PASS — BentoBar MCP stdio to private socket and back, all nine tools")
   }
 }

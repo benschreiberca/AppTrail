@@ -1,14 +1,20 @@
 import Foundation
 import Security
 
-enum TrailItem: String, CaseIterable, Identifiable {
-  case app = "AppTrail"
-  case window = "WindowTrail"
-  case clip = "ClipTrail"
-  case bar = "BarTrail"
+enum BentoItem: String, CaseIterable, Identifiable {
+  case app = "BentoClean"
+  case window = "BentoSnap"
+  case clip = "BentoClip"
+  case bar = "BentoBar"
   var id: String { rawValue }
   var identifier: String {
-    self == .app ? "local.apptrail.Uninstaller" : "local.trail." + rawValue
+    // Keep original macOS identities so the name change retains each app's preferences.
+    switch self {
+    case .app: return "local.apptrail.Uninstaller"
+    case .window: return "local.trail.WindowTrail"
+    case .clip: return "local.trail.ClipTrail"
+    case .bar: return "local.trail.BarTrail"
+    }
   }
   var summary: String {
     switch self {

@@ -4,7 +4,7 @@ import Foundation
   @MainActor static func main() async throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let path = "/tmp/at-" + UUID().uuidString.prefix(10) + "/control.sock"
-    setenv("APPTRAIL_TEST_SOCKET", path, 1)
+    setenv("BENTOCLEAN_TEST_SOCKET", path, 1)
     let folder = (path as NSString).deletingLastPathComponent
     defer {
       try? FileManager.default.removeItem(atPath: folder)
@@ -15,7 +15,7 @@ import Foundation
     let fm = FileManager.default
     try fm.createDirectory(at: bin, withIntermediateDirectories: true)
     let plist = [
-      "CFBundleIdentifier": "test.apptrail.fixture", "CFBundleExecutable": "Trial",
+      "CFBundleIdentifier": "test.bentoclean.fixture", "CFBundleExecutable": "Trial",
       "CFBundlePackageType": "APPL",
     ]
     try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(
@@ -30,7 +30,7 @@ import Foundation
       user: dir.appendingPathComponent("Library"), system: dir.appendingPathComponent("Shared"))
     model.report = scanner.scan(product)
     func invoke(_ name: String, _ args: Object = [:]) async -> Object? {
-      await Task.detached { Channel.call(["name": "apptrail_" + name, "arguments": args]) }.value
+      await Task.detached { Channel.call(["name": "bentoclean_" + name, "arguments": args]) }.value
     }
     let off = await invoke("apps")
     precondition(off == nil)

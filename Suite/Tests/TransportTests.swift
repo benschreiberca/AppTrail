@@ -2,13 +2,13 @@ import Foundation
 
 let utilityTools = [
   UtilityTool(
-    "bartrail_fixture", "Exercise a typed command.", ["amount": "integer", "flag": "boolean"],
+    "bentobar_fixture", "Exercise a typed command.", ["amount": "integer", "flag": "boolean"],
     required: ["amount"])
 ]
 @main struct TestTransport {
   @MainActor static func main() async {
     let path = "/tmp/test-trail-\(UUID().uuidString)/control.sock"
-    setenv("APPTRAIL_TEST_SOCKET", path, 1)
+    setenv("BENTOCLEAN_TEST_SOCKET", path, 1)
     defer {
       try? FileManager.default.removeItem(atPath: (path as NSString).deletingLastPathComponent)
     }

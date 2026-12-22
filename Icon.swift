@@ -74,10 +74,10 @@ func render() {
 // Draw the four suite icons from the same rounded tile, depth and highlight.
 func suiteIcon(_ app: String) {
   let palette: [String: (Int, Int, Int)] = [
-    "Trail": (0x3177b5, 0x10294d, 0x71ffe4),
-    "WindowTrail": (0x7076ed, 0x302477, 0xb3eaff),
-    "ClipTrail": (0x129c99, 0x074c60, 0xb5fff0),
-    "BarTrail": (0xe69247, 0x953347, 0xffdda2),
+    "Bento": (0x3177b5, 0x10294d, 0x71ffe4),
+    "BentoSnap": (0x7076ed, 0x302477, 0xb3eaff),
+    "BentoClip": (0x129c99, 0x074c60, 0xb5fff0),
+    "BentoBar": (0xe69247, 0x953347, 0xffdda2),
   ]
   guard let (top, bottom, accent) = palette[app] else { fatalError("Unknown icon") }
   func tile(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ tint: Int) {
@@ -100,27 +100,19 @@ func suiteIcon(_ app: String) {
   NSGraphicsContext.saveGraphicsState()
   shadow(-10, 17, 0.25)
   switch app {
-  case "Trail":
-    func ridge(_ points: [(CGFloat, CGFloat)], _ color: Int) {
-      let path = NSBezierPath()
-      path.move(to: NSPoint(x: points[0].0, y: points[0].1))
-      for pt in points.dropFirst() { path.line(to: NSPoint(x: pt.0, y: pt.1)) }
-      path.lineCapStyle = .round
-      path.lineJoinStyle = .round
-      path.lineWidth = 78
-      rgb(color).setStroke()
-      path.stroke()
-    }
-    ridge([(242, 341), (460, 682), (641, 398)], 0xffffff)
-    ridge([(446, 341), (654, 572), (789, 341)], accent)
-    tile(659, 690, 93, 93, 47, accent)
-  case "WindowTrail":
+  case "Bento":
+    // Four compartments echo the independent utilities in the launcher.
+    tile(229, 448, 312, 345, 61, 0xffffff)
+    tile(572, 448, 224, 345, 60, 0xadaaff)
+    tile(229, 230, 312, 186, 57, accent)
+    tile(572, 230, 224, 186, 57, 0xffbb83)
+  case "BentoSnap":
     tile(231, 281, 562, 462, 69, 0xffffff)
     tile(269, 319, 210, 315, 29, 0x4447a1)
     tile(511, 319, 244, 315, 29, 0x4447a1)
     tile(520, 328, 226, 297, 22, accent)
     for x in [282, 331, 380] { tile(CGFloat(x), 671, 26, 26, 13, 0x4946a6) }
-  case "ClipTrail":
+  case "BentoClip":
     tile(288, 226, 448, 536, 65, accent)
     tile(321, 255, 382, 466, 40, 0xffffff)
     tile(395, 682, 234, 114, 39, 0x06656c)

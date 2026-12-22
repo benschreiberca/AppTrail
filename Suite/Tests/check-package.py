@@ -4,11 +4,18 @@ from pathlib import Path
 
 folder = Path(sys.argv[1])
 icons = set()
-for name, count in [('Trail',2),('WindowTrail',5),('ClipTrail',3),('BarTrail',9),('AppTrail',11)]:
+for name, count in [('Bento',2),('BentoSnap',5),('BentoClip',3),('BentoBar',9),('BentoClean',11)]:
     app = folder / (name + '.app')
     contents = app / 'Contents'
     meta = plistlib.loads((contents / 'Info.plist').read_bytes())
-    assert meta['CFBundleIdentifier'] == ('local.apptrail.Uninstaller' if name == 'AppTrail' else 'local.trail.' + name)
+    expected_ids = {
+        'Bento':'local.trail.Trail', 'BentoClean':'local.apptrail.Uninstaller',
+        'BentoBar':'local.trail.BarTrail', 'BentoClip':'local.trail.ClipTrail',
+        'BentoSnap':'local.trail.WindowTrail',
+    }
+    assert meta['CFBundleIdentifier'] == expected_ids[name]
+    assert meta['CFBundleDisplayName'] == meta['CFBundleName'] == name
+    assert meta['CFBundleShortVersionString'] == '2.0.0'
     assert meta['CFBundleExecutable'] == name and (contents / 'MacOS' / name).is_file()
     icon = (contents / 'Resources' / meta['CFBundleIconFile']).read_bytes()
     assert icon.startswith(b'icns') and icon not in icons
@@ -25,6 +32,6 @@ for name, count in [('Trail',2),('WindowTrail',5),('ClipTrail',3),('BarTrail',9)
     start, found, rejected = [json.loads(s) for s in result.stdout.splitlines()]
     assert start['result']['serverInfo']['name'] == name and 'error' in rejected
     tools = found['result']['tools']
-    assert len({t['name'] for t in tools}) >= count
+    assert len({t['name'] for t in tools}) == len(tools) == count
     assert all(t['name'].startswith(name.lower()+'_') for t in tools)
     print('PASS', name, meta['CFBundleShortVersionString'],len(tools),'MCP tools, identity, icon and signature')

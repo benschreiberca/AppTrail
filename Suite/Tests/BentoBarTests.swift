@@ -1,6 +1,6 @@
 import Foundation
 
-@main struct BarTrailTests {
+@main struct BentoBarTests {
   @MainActor static func main() async throws {
     let fm = FileManager.default
     let root = Bundle.main.bundleURL.appendingPathComponent("bar-Suite-" + UUID().uuidString)
@@ -19,11 +19,11 @@ import Foundation
       try Data().write(to: binary)
       try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
     }
-    try sibling("Trail", id: "local.trail.Trail")
-    try sibling("AppTrail", id: "wrong.identifier")
+    try sibling("Bento", id: "local.trail.Trail")
+    try sibling("BentoClean", id: "wrong.identifier")
     try sibling("Other", id: "local.trail.ClipTrail")
     try fm.createSymbolicLink(
-      at: root.appendingPathComponent("ClipTrail.app"),
+      at: root.appendingPathComponent("BentoClip.app"),
       withDestinationURL: root.appendingPathComponent("Other.app"))
     let siblings = BarApp.siblings(in: root)
     precondition(siblings.map(\.id) == ["local.trail.Trail"])
@@ -37,7 +37,7 @@ import Foundation
       _ command: String, _ args: Object = [:], reject: Bool = false
     ) -> Object {
       let before = model.state
-      let name = "bartrail_" + command
+      let name = "bentobar_" + command
       exercised.insert(name)
       let answer = model.handle(name, args)
       precondition(JSONSerialization.isValidJSONObject(answer))
@@ -101,7 +101,7 @@ import Foundation
     apply("delete_group", ["groupID": second], reject: true)
     precondition(model.state.groups.map(\.name) == ["Focus"])
     precondition(Set(utilityTools.map(\.name)) == exercised)
-    precondition(model.handle("bartrail_launch", ["bundleID": "test.A"])["error"] != nil)
-    print("BarTrail group edits, visibility, recovery, persistence and MCP coverage passed")
+    precondition(model.handle("bentobar_launch", ["bundleID": "test.A"])["error"] != nil)
+    print("BentoBar group edits, visibility, recovery, persistence and MCP coverage passed")
   }
 }

@@ -2,7 +2,7 @@
 import pathlib, subprocess, sys, plistlib
 
 root = pathlib.Path(sys.argv[1])
-expected = {"Trail", "WindowTrail", "ClipTrail", "BarTrail", "AppTrail"}
+expected = {"Bento", "BentoSnap", "BentoClip", "BentoBar", "BentoClean"}
 assert root.is_dir(), f"Missing suite in {root}"
 assert {app.stem for app in root.iterdir()} == expected, f"Unexpected contents in {root}"
 for name in expected:

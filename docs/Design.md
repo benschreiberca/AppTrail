@@ -1,6 +1,6 @@
 # Utility family design
 
-Trail is the four-card launcher. The window starts at 840 × 570 pt with a 760 × 556 pt minimum. Its status strip reports launcher access only. Each app owns a separate process and its own macOS permissions. Each utility remains usable independently. A user should be able to switch tools without relearning where to find settings, permission status, or the primary action.
+Bento is the four-card launcher. The window starts at 840 × 570 pt with a 760 × 556 pt minimum. Its status strip reports launcher access only. Each app owns a separate process and its own macOS permissions. Each utility remains usable independently. A user should be able to switch tools without relearning where to find settings, permission status, or the primary action.
 
 ## Shared presentation
 
@@ -21,21 +21,13 @@ Use system palette and materials for dark mode and light mode. Small colored sym
 
 ## Layout contract
 
-1. AppTrail lists installed apps with **Open** and **Review Files** as separate actions. A module may add a dedicated home view, but should retain the same sidebar and status strip.
+1. BentoClean lists installed apps with **Open** and **Review Files** as separate actions. A module may add a dedicated home view, but should retain the same sidebar and status strip.
 2. The detail header gives identity, totals or activity, and close or refresh. Global actions stay visible above the scroll area. Group actions stay next to their group.
 3. The action footer reports the exact selection. Show a lower bound or an unavailable indicator for partial measurements. Never infer that a missing last-use date means an app is unused.
 4. The status strip displays effective permissions, agent access and a path to details. A conditional setup message explains why access is useful. Keep permission state separate from data-selection safeguards.
 5. Opt in to agent access per launch. A user can shut it off in one action. Require local confirmation to launch an app or move or restore files. Document which settings and actions each enabled utility exposes directly.
 6. Preserve keyboard navigation and VoiceOver labels. Test the minimum window, long localized strings, mixed access, empty results, asynchronous errors and reduced transparency.
 
-## Utility patterns
+## Applying the design
 
-| Module | Shared pattern | Additional requirements |
-|---|---|---|
-| Windows | Shortcut list, layout preview, restore | Show Accessibility status. Handle monitors, wake and Spaces. |
-| Clipboard | Searchable history, pinned items, pause | Show recording status continuously. Exclude concealed data. Restrict agents to settings by default. |
-| Menu bar | Visible and hidden groups, per-display controls | Explain any screen or accessibility access separately. |
-| Storage and stats | Category totals and drill-down | Use bounded scans. Suspend work when no view or monitor needs it. |
-| Dictation | Device and model selection | Visible microphone status, clear retention controls and a stop action. |
-
-New modules should declare a stable ID, title, symbol, settings schema, launch action, permission descriptions and agent tools. Future utilities should reuse the same components and vocabulary. This document describes a family direction. The current build ships Trail, AppTrail, WindowTrail, ClipTrail and BarTrail. Storage, statistics and dictation are future ideas.
+BentoClean uses the sidebar and review layout above. BentoSnap pairs shortcut settings with layout previews. BentoClip keeps pause and recording state visible alongside search. BentoBar keeps group controls close to their shortcuts. Each utility owns its permissions and MCP switch. See the [current capabilities](Current-State.md) and [future design priorities](Vision.md).

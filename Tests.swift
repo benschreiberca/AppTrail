@@ -4,7 +4,7 @@ import Foundation
   static func main() throws {
     let fm = FileManager.default
     let base = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent(".build")
-      .appendingPathComponent("AppTrail-Test-" + UUID().uuidString)
+      .appendingPathComponent("BentoClean-Test-" + UUID().uuidString)
     func folder(_ relative: String) throws -> URL {
       let u = base.appendingPathComponent(relative)
       try fm.createDirectory(at: u, withIntermediateDirectories: true)
@@ -79,7 +79,7 @@ import Foundation
       "missing folder reported as denied")
     check(
       DiskAccess.resetArguments == ["reset", "SystemPolicyAllFiles", "local.apptrail.Uninstaller"],
-      "must target only AppTrail Full Disk Access")
+      "must target only BentoClean Full Disk Access")
     for u in [apple, unsafe, fake, alias, outside] {
       check((try? Product(u)) == nil, "accepted unsafe target \(u)")
     }

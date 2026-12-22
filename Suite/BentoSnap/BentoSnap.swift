@@ -2,12 +2,12 @@ import SwiftUI
 
 #if !SUITE_TESTS
   @main
-  struct WindowTrailApp: App {
+  struct BentoSnapApp: App {
     @StateObject private var model = WindowModel()
     @StateObject private var agent = SuiteAgent()
 
     var body: some Scene {
-      Window("WindowTrail", id: "windowtrail") {
+      Window("BentoSnap", id: "bentosnap") {
         VStack(spacing: 0) {
           HStack(spacing: 0) {
             WindowSidebar(model: model)
@@ -34,7 +34,7 @@ import SwiftUI
       }
       .defaultSize(width: 940, height: 660)
       .windowResizability(.contentMinSize)
-      MenuBarExtra("WindowTrail", systemImage: "rectangle.split.2x1") {
+      MenuBarExtra("BentoSnap", systemImage: "rectangle.split.2x1") {
         WindowMenu(model: model)
       }
     }
@@ -58,11 +58,11 @@ private struct WindowMenu: View {
     }
     Button(menuTitle("Undo", "undo")) { model.perform("undo") }.disabled(!model.ready)
     Divider()
-    Button("Open WindowTrail…") {
-      openWindow(id: "windowtrail")
+    Button("Open BentoSnap…") {
+      openWindow(id: "bentosnap")
       NSApp.activate()
     }
-    Button("Quit WindowTrail") { NSApp.terminate(nil) }
+    Button("Quit BentoSnap") { NSApp.terminate(nil) }
   }
 
   private func menuTitle(_ title: String, _ action: String) -> String {
@@ -79,7 +79,7 @@ private struct WindowSidebar: View {
     VStack(alignment: .leading, spacing: 19) {
       HStack {
         SuiteSymbol(icon: "rectangle.split.2x1", tint: .blue)
-        Text("WindowTrail").font(.title2.bold())
+        Text("BentoSnap").font(.title2.bold())
       }
       Toggle("Window control", isOn: Binding(get: { model.enabled }, set: model.setEnabled))
         .toggleStyle(.switch).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +90,7 @@ private struct WindowSidebar: View {
         Text(
           model.trusted
             ? "Access granted on this Mac."
-            : "Allow WindowTrail to move and resize windows in System Settings."
+            : "Allow BentoSnap to move and resize windows in System Settings."
         )
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if !model.trusted {
@@ -142,7 +142,7 @@ private struct LayoutCatalog: View {
         VStack(alignment: .leading, spacing: 5) {
           Text("Window layouts").font(.title.bold())
           Text(
-            "Focus a window in another app, then use a shortcut or the WindowTrail menu bar icon."
+            "Focus a window in another app, then use a shortcut or the BentoSnap menu bar icon."
           )
           .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

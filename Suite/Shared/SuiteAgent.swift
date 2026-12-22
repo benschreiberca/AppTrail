@@ -91,7 +91,7 @@ private struct AgentSetup: View {
         }
       }.frame(maxHeight: 175)
       Text(
-        "Any process running as your Mac user can call these tools while enabled. Your client may send results to its provider. Other Trail apps stay independent."
+        "Any process running as your Mac user can call these tools while enabled. Your client may send results to its provider. Other Bento apps stay independent."
       ).font(.callout)
       if let failure = agent.failure { Text(failure).foregroundStyle(.red) }
       HStack {

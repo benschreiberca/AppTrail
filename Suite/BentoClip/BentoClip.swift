@@ -6,13 +6,13 @@ private final class ClipDelegate: NSObject, NSApplicationDelegate {
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
-@main struct ClipTrail: App {
+@main struct BentoClip: App {
   @NSApplicationDelegateAdaptor(ClipDelegate.self) private var delegate
   @StateObject private var model = ClipModel(board: SystemClipBoard(), preferences: .standard)
   @StateObject private var agent = SuiteAgent()
 
   var body: some Scene {
-    Window("ClipTrail", id: "history") {
+    Window("BentoClip", id: "history") {
       ClipWindow(model: model, agent: agent)
         .onAppear { [model] in
           agent.handler = { [weak model] name, args in
@@ -32,7 +32,7 @@ private final class ClipDelegate: NSObject, NSApplicationDelegate {
     MenuBarExtra {
       ClipMenu(model: model)
     } label: {
-      Label("ClipTrail", systemImage: model.recording ? "clipboard.fill" : "clipboard")
+      Label("BentoClip", systemImage: model.recording ? "clipboard.fill" : "clipboard")
     }
   }
 }
@@ -42,7 +42,7 @@ private struct ClipMenu: View {
   @ObservedObject var model: ClipModel
   @Environment(\.openWindow) private var openWindow
   var body: some View {
-    Button("Open ClipTrail") {
+    Button("Open BentoClip") {
       openWindow(id: "history")
       NSApp.activate(ignoringOtherApps: true)
     }
@@ -61,7 +61,7 @@ private struct ClipMenu: View {
       }
     }
     Divider()
-    Button("Quit ClipTrail") { NSApp.terminate(nil) }.keyboardShortcut("q")
+    Button("Quit BentoClip") { NSApp.terminate(nil) }.keyboardShortcut("q")
   }
 
   private func entry(_ clip: Clip) -> some View {
@@ -116,7 +116,7 @@ private struct ClipWindow: View {
         SuiteSymbol(icon: "lock.fill", tint: .teal)
         Text("Private history").font(.headline)
       }
-      Text("Clips stay in memory. Quitting ClipTrail clears everything, including pins.")
+      Text("Clips stay in memory. Quitting BentoClip clears everything, including pins.")
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Picker("Limit", selection: Binding(get: { model.limit }, set: { value in
         model.configure(limit: value, minutes: model.minutes)
@@ -136,7 +136,7 @@ private struct ClipWindow: View {
         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Divider()
       Text("Excluded apps").font(.headline)
-      Text("ClipTrail skips copies when these apps are in front. App detection is approximate.")
+      Text("BentoClip skips copies when these apps are in front. App detection is approximate.")
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       ScrollView {
         VStack(spacing: 9) {
@@ -232,7 +232,7 @@ private struct ClipWindow: View {
         Image(systemName: "doc.on.clipboard").font(.system(size: 40)).foregroundStyle(.teal)
         Text(model.recording ? "Copy text to get started" : "Keep recent copies handy").font(.title2.bold())
         Text(model.recording
-          ? "New text copies appear here and in the menu bar. ClipTrail skips items marked sensitive or temporary."
+          ? "New text copies appear here and in the menu bar. BentoClip skips items marked sensitive or temporary."
           : "Start to save new text copies until you pause or quit. Unmarked passwords and other sensitive text can be captured. macOS may ask for pasteboard access.")
           .foregroundStyle(.secondary).frame(maxWidth: 360).multilineTextAlignment(.center)
           .fixedSize(horizontal: false, vertical: true)
@@ -288,7 +288,7 @@ private struct ClipWindow: View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Pasteboard access").font(.headline)
       Text("System setting · \(model.access.rawValue)")
-      Text("macOS may ask when ClipTrail reads a new copy. On supported versions, look for Paste from Other Apps in System Settings after the first prompt. Changing access won’t start recording.")
+      Text("macOS may ask when BentoClip reads a new copy. On supported versions, look for Paste from Other Apps in System Settings after the first prompt. Changing access won’t start recording.")
         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Button("Open System Settings…") {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))

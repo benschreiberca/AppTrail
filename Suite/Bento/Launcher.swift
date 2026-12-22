@@ -1,13 +1,13 @@
 import SwiftUI
 
 @MainActor final class Launcher: ObservableObject {
-  @Published var running = Set<TrailItem>()
-  @Published var otherCopies = Set<TrailItem>()
-  @Published var urls: [TrailItem: URL] = [:]
-  @Published var icons: [TrailItem: NSImage] = [:]
-  @Published var pending: TrailItem?
+  @Published var running = Set<BentoItem>()
+  @Published var otherCopies = Set<BentoItem>()
+  @Published var urls: [BentoItem: URL] = [:]
+  @Published var icons: [BentoItem: NSImage] = [:]
+  @Published var pending: BentoItem?
   @Published var error: String?
-  @Published var starting = Set<TrailItem>()
+  @Published var starting = Set<BentoItem>()
   let directory: URL
   init(directory: URL = Bundle.main.bundleURL.deletingLastPathComponent()) {
     self.directory = directory
@@ -17,7 +17,7 @@ import SwiftUI
   func refresh() {
     urls = [:]
     icons = [:]
-    for item in TrailItem.allCases {
+    for item in BentoItem.allCases {
       guard let url = item.sibling(in: directory) else { continue }
       urls[item] = url
       if let image = NSImage(
@@ -31,9 +31,9 @@ import SwiftUI
     updateRunning()
   }
   func updateRunning() {
-    var local = Set<TrailItem>()
-    var outside = Set<TrailItem>()
-    for item in TrailItem.allCases {
+    var local = Set<BentoItem>()
+    var outside = Set<BentoItem>()
+    for item in BentoItem.allCases {
       for app in NSRunningApplication.runningApplications(withBundleIdentifier: item.identifier) {
         if let url = urls[item],
           app.bundleURL?.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path
@@ -47,12 +47,12 @@ import SwiftUI
     running = local
     otherCopies = outside
   }
-  func open(_ item: TrailItem) {
+  func open(_ item: BentoItem) {
     guard !starting.contains(item) else { return }
     guard let url = item.sibling(in: directory) else {
       refresh()
       error =
-        "Keep \(item.rawValue).app in the same folder as Trail.app. The copy is missing or has an unexpected identity."
+        "Keep \(item.rawValue).app in the same folder as Bento.app. The copy is missing or has an unexpected identity."
       return
     }
     guard item.isIntact(at: url) else {
@@ -78,10 +78,10 @@ import SwiftUI
     }
   }
   func handle(_ name: String, _ args: Object) -> Object {
-    if name == "trail_status" {
+    if name == "bento_status" {
       updateRunning()
       return [
-        "utilities": TrailItem.allCases.map { item -> Object in
+        "utilities": BentoItem.allCases.map { item -> Object in
           [
             "app": item.rawValue, "available": item.sibling(in: directory) != nil,
             "running": running.contains(item), "anotherCopyRunning": otherCopies.contains(item),
@@ -90,8 +90,8 @@ import SwiftUI
         }
       ]
     }
-    guard name == "trail_request_open", let label = args["app"] as? String,
-      let item = TrailItem(rawValue: label), item.sibling(in: directory) != nil
+    guard name == "bento_request_open", let label = args["app"] as? String,
+      let item = BentoItem(rawValue: label), item.sibling(in: directory) != nil
     else {
       return ["error": "Choose an available utility by its exact name."]
     }
@@ -107,7 +107,7 @@ import SwiftUI
 
 struct LauncherCard: View {
   @ObservedObject var model: Launcher
-  let item: TrailItem
+  let item: BentoItem
   var body: some View {
     let ready = model.urls[item] != nil
     let active = model.running.contains(item)
@@ -167,7 +167,7 @@ struct LauncherView: View {
           Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(
             width: 62, height: 62)
           VStack(alignment: .leading, spacing: 3) {
-            Text("Trail").font(.system(size: 30, weight: .bold, design: .rounded))
+            Text("Bento").font(.system(size: 30, weight: .bold, design: .rounded))
             Text("Each utility runs independently.").foregroundStyle(.secondary)
           }
           Spacer()
@@ -194,7 +194,7 @@ struct LauncherView: View {
           }
         }
         Text(
-          "Manage permissions and agent access inside each utility. Quitting Trail leaves your tools running."
+          "Manage permissions and agent access inside each utility. Quitting Bento leaves your tools running."
         )
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }.padding(22)
@@ -246,15 +246,15 @@ struct LauncherView: View {
 }
 
 #if !SUITE_TESTS
-  final class TrailDelegate: NSObject, NSApplicationDelegate {
+  final class BentoDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
   }
-  @main struct TrailApp: App {
-    @NSApplicationDelegateAdaptor(TrailDelegate.self) var delegate
+  @main struct BentoApp: App {
+    @NSApplicationDelegateAdaptor(BentoDelegate.self) var delegate
     @StateObject var model = Launcher()
     @StateObject var agent = SuiteAgent()
     var body: some Scene {
-      Window("Trail", id: "home") { LauncherView(model: model, agent: agent) }
+      Window("Bento", id: "home") { LauncherView(model: model, agent: agent) }
         .defaultSize(width: 840, height: 570).windowResizability(.contentMinSize)
     }
   }

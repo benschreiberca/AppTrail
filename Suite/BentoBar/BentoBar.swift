@@ -1,14 +1,14 @@
 import SwiftUI
 
 #if !SUITE_TESTS
-  @main struct BarTrailApp: App {
+  @main struct BentoBarApp: App {
     @NSApplicationDelegateAdaptor(BarDelegate.self) private var delegate
     @StateObject private var model = BarModel(defaults: .standard)
     @StateObject private var agent = SuiteAgent()
     @StateObject private var menus = BarMenus()
 
     var body: some Scene {
-      Window("BarTrail", id: "bartrail") {
+      Window("BentoBar", id: "bentobar") {
         BarView(model: model, agent: agent, menus: menus)
       }
       .defaultSize(width: 930, height: 635)
@@ -87,8 +87,8 @@ struct BarView: View {
       Divider()
       SuiteAgentFooter(agent: agent) {
         Circle().fill(state.enabled ? Color.green : Color.secondary).frame(width: 7, height: 7)
-        Text(state.enabled ? (state.collapsed ? "Icons hidden" : "Icons shown") : "BarTrail off")
-        Button(state.enabled ? "Disable BarTrail" : "Enable BarTrail") {
+        Text(state.enabled ? (state.collapsed ? "Icons hidden" : "Icons shown") : "BentoBar off")
+        Button(state.enabled ? "Disable BentoBar" : "Enable BentoBar") {
           model.perform("settings", ["enabled": !state.enabled])
         }
         Divider().frame(height: 13)
@@ -102,7 +102,7 @@ struct BarView: View {
         model?.handle(name, args) ?? ["error": "Unavailable"]
       }
       menus?.connect(model) { [openWindow] in
-        openWindow(id: "bartrail")
+        openWindow(id: "bentobar")
         NSApp.activate(ignoringOtherApps: true)
       }
     }
@@ -139,7 +139,7 @@ struct BarView: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 10) {
         SuiteSymbol(icon: "menubar.rectangle", tint: .indigo)
-        Text("BarTrail").font(.title2.bold())
+        Text("BentoBar").font(.title2.bold())
         Spacer()
       }.padding(SuiteStyle.inset)
       HStack {
@@ -204,13 +204,13 @@ struct BarView: View {
             model.perform("settings", ["collapsed": !state.collapsed])
           }.buttonStyle(.borderedProminent)
         } else {
-          Button("Enable BarTrail") { model.perform("settings", ["enabled": true]) }.buttonStyle(
+          Button("Enable BentoBar") { model.perform("settings", ["enabled": true]) }.buttonStyle(
             .borderedProminent)
         }
       }
       VStack(alignment: .leading, spacing: 10) {
         Label(
-          "Hold ⌘ and drag the │ divider to the left of the BarTrail control. Icons on the divider’s left hide together.",
+          "Hold ⌘ and drag the │ divider to the left of the BentoBar control. Icons on the divider’s left hide together.",
           systemImage: "cursorarrow.motionlines"
         )
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

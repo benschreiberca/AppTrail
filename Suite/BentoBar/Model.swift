@@ -13,8 +13,8 @@ struct BarApp: Identifiable {
 
   static func siblings(in folder: URL) -> [BarApp] {
     let expected = [
-      "Trail": "local.trail.Trail", "AppTrail": "local.apptrail.Uninstaller",
-      "ClipTrail": "local.trail.ClipTrail", "WindowTrail": "local.trail.WindowTrail",
+      "Bento": "local.trail.Trail", "BentoClean": "local.apptrail.Uninstaller",
+      "BentoClip": "local.trail.ClipTrail", "BentoSnap": "local.trail.WindowTrail",
     ]
     return expected.compactMap { name, id in
       let url = folder.appendingPathComponent(name + ".app")
@@ -137,7 +137,7 @@ struct BarState: Codable, Equatable {
   }
 
   @discardableResult func perform(_ action: String, _ args: Object) -> Object {
-    let result = handle("bartrail_" + action, args)
+    let result = handle("bentobar_" + action, args)
     notice = result["error"] as? String
     return result
   }
@@ -171,13 +171,13 @@ struct BarState: Codable, Equatable {
     }
     let invalidName: Object = ["error": "Choose a unique name of 1 to 24 characters."]
     switch name {
-    case "bartrail_status": return status()
-    case "bartrail_apps":
+    case "bentobar_status": return status()
+    case "bentobar_apps":
       let search = args["search"] as? String ?? ""
       return [
         "apps": apps.filter { $0.matches(search) }.map { ["bundleID": $0.id, "name": $0.name] }
       ]
-    case "bartrail_settings":
+    case "bentobar_settings":
       guard !args.isEmpty else { return ["error": "Choose at least one setting."] }
       if let value = args["enabled"] as? Bool {
         next.enabled = value
@@ -185,7 +185,7 @@ struct BarState: Codable, Equatable {
       }
       if let value = args["collapsed"] as? Bool {
         guard next.enabled || !value else {
-          return ["error": "Enable BarTrail before hiding icons."]
+          return ["error": "Enable BentoBar before hiding icons."]
         }
         next.collapsed = value
       }
@@ -201,7 +201,7 @@ struct BarState: Codable, Equatable {
         }
         next.style = style
       }
-    case "bartrail_create_group":
+    case "bentobar_create_group":
       guard next.groups.count < 24 else { return ["error": "You can have up to 24 groups."] }
       guard let name = validName(args["name"] as? String ?? "") else { return invalidName }
       let group = BarGroup(
@@ -215,9 +215,9 @@ struct BarState: Codable, Equatable {
       var group = next.groups[index]
       let bundleID = args["bundleID"] as? String ?? ""
       switch name {
-      case "bartrail_delete_group":
+      case "bentobar_delete_group":
         next.groups.remove(at: index)
-      case "bartrail_edit_group":
+      case "bentobar_edit_group":
         guard args.count > 1 else { return ["error": "Choose a group setting."] }
         if let raw = args["name"] as? String {
           guard let value = validName(raw, excluding: id) else { return invalidName }
@@ -236,18 +236,18 @@ struct BarState: Codable, Equatable {
         }
         next.groups.remove(at: index)
         next.groups.insert(group, at: position - 1)
-      case "bartrail_add_app":
+      case "bentobar_add_app":
         guard app(bundleID) != nil else { return ["error": "Choose an installed app."] }
         guard !group.members.contains(where: { $0.id == bundleID }) else {
           return ["error": "This shortcut is already in the group."]
         }
         next.groups[index].members.append(BarMember(id: bundleID))
-      case "bartrail_edit_app", "bartrail_remove_app":
+      case "bentobar_edit_app", "bentobar_remove_app":
         guard let i = group.members.firstIndex(where: { $0.id == bundleID }) else {
           return ["error": "Shortcut not found."]
         }
         var member = next.groups[index].members.remove(at: i)
-        if name == "bartrail_edit_app" {
+        if name == "bentobar_edit_app" {
           guard args.count > 2 else { return ["error": "Choose visibility or a new position."] }
           if let visible = args["visible"] as? Bool { member.visible = visible }
           let position = args["position"] as? Int ?? i + 1

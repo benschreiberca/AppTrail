@@ -541,7 +541,7 @@ import UniformTypeIdentifiers
         Text(
           matches.isEmpty
             ? "No additional matches in the accessible Spotlight index. Unindexed files can still exist."
-            : "Names alone can be misleading. Inspect these in Finder. They won’t be moved by AppTrail."
+            : "Names alone can be misleading. Inspect these in Finder. They won’t be moved by BentoClean."
         ).font(.callout).foregroundStyle(.secondary)
         ForEach(matches, id: \.path) { url in
           Button {
@@ -586,7 +586,7 @@ import UniformTypeIdentifiers
           )
         if model.access == .on || model.access == .limited {
           Button("Turn Off…") { model.confirmRevoke = true }
-            .help("Remove Full Disk Access for AppTrail only")
+            .help("Remove Full Disk Access for BentoClean only")
         } else if model.access != .checking {
           Button(model.access == .off ? "Enable…" : "Check…") { openPrivacy("?Privacy_AllFiles") }
             .help("Open Full Disk Access in System Settings")
@@ -631,17 +631,17 @@ import UniformTypeIdentifiers
         Label("Permissions", systemImage: "lock.shield").font(.title2.bold())
         Text("Full Disk Access · \(model.access.rawValue)").font(.headline)
         Text(
-          "AppTrail estimates access by checking four protected Library folders. Check the switch in System Settings to confirm. Full Disk Access is optional and grants broad access to personal files. Reopen AppTrail if macOS requests it."
+          "BentoClean estimates access by checking four protected Library folders. Check the switch in System Settings to confirm. Full Disk Access is optional and grants broad access to personal files. Reopen BentoClean if macOS requests it."
         ).fixedSize(horizontal: false, vertical: true)
         HStack {
           Button("Open Full Disk Access…") { openPrivacy("?Privacy_AllFiles") }.buttonStyle(
             .borderedProminent)
-          Button("Show AppTrail in Finder") { reveal(Bundle.main.bundleURL) }
+          Button("Show BentoClean in Finder") { reveal(Bundle.main.bundleURL) }
         }
         Divider()
         Text("Other macOS permissions").font(.headline)
         Text(
-          "Review individual folder grants and app management in System Settings. AppTrail can’t read those switches. Shared data is a separate selection rule that resets after each scan."
+          "Review individual folder grants and app management in System Settings. BentoClean can’t read those switches. Shared data is a separate selection rule that resets after each scan."
         ).fixedSize(horizontal: false, vertical: true)
         HStack {
           Button("Files & Folders…") { openPrivacy("?Privacy_FilesAndFolders") }
@@ -651,7 +651,7 @@ import UniformTypeIdentifiers
           Divider()
           Text("Skipped locations · \(report.skipped.count)").font(.headline)
           Text(
-            "These paths were unreadable or redirected during the last scan. AppTrail skips symbolic links even with wider access."
+            "These paths were unreadable or redirected during the last scan. BentoClean skips symbolic links even with wider access."
           ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           if !report.skipped.isEmpty {
             ScrollView {
@@ -871,7 +871,7 @@ import UniformTypeIdentifiers
         Button("Turn Off", role: .destructive) { model.turnOffAccess() }
       } message: {
         Text(
-          "This resets only AppTrail’s Full Disk Access. Protected files may disappear from future scans. macOS may quit AppTrail, which clears the current selection and any pending undo."
+          "This resets only BentoClean’s Full Disk Access. Protected files may disappear from future scans. macOS may quit BentoClean, which clears the current selection and any pending undo."
         )
       }
       .alert("Check Full Disk Access in Settings", isPresented: $model.revokeFallback) {
@@ -879,7 +879,7 @@ import UniformTypeIdentifiers
         Button("Close", role: .cancel) {}
       } message: {
         Text(
-          "AppTrail couldn’t confirm that access is off. Check the AppTrail switch in System Settings, then quit and reopen the app."
+          "BentoClean couldn’t confirm that access is off. Check the BentoClean switch in System Settings, then quit and reopen the app."
         )
       }
     }
@@ -954,7 +954,7 @@ import UniformTypeIdentifiers
           for: NSWorkspace.didTerminateApplicationNotification)
       ) { _ in model.updateRunning() }
       .alert(
-        "AppTrail",
+        "BentoClean",
         isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })
       ) {
         Button("OK") { model.message = nil }
@@ -1004,11 +1004,11 @@ import UniformTypeIdentifiers
         )
       }
       .sheet(isPresented: $model.showSkipped) { AccessPanel(model: model) }
-      .alert("How AppTrail works", isPresented: $model.showHelp) {
+      .alert("How BentoClean works", isPresented: $model.showHelp) {
         Button("OK") {}
       } message: {
         Text(
-          "Choose a third-party app or drop it here. AppTrail checks Library, caches, temporary folders, helpers, and Spotlight. Uncheck the app to keep it. Review personal data and possible matches carefully. Use the magnifying glass to inspect a file.\n\nShared app data is locked until you allow selection. Use the bottom bar for permissions. For drivers, VPNs and system extensions, use the developer’s uninstaller. AppTrail can miss unusual or protected files. It never empties the Trash."
+          "Choose a third-party app or drop it here. BentoClean checks Library, caches, temporary folders, helpers, and Spotlight. Uncheck the app to keep it. Review personal data and possible matches carefully. Use the magnifying glass to inspect a file.\n\nShared app data is locked until you allow selection. Use the bottom bar for permissions. For drivers, VPNs and system extensions, use the developer’s uninstaller. BentoClean can miss unusual or protected files. It never empties the Trash."
         )
       }
     }
@@ -1018,10 +1018,10 @@ import UniformTypeIdentifiers
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
   }
   #if !INTEGRATION
-    @main struct AppTrail: App {
+    @main struct BentoClean: App {
       @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
       var body: some Scene {
-        Window("AppTrail", id: "main") { MainWindow() }.defaultSize(width: 1000, height: 710)
+        Window("BentoClean", id: "main") { MainWindow() }.defaultSize(width: 1000, height: 710)
       }
     }
   #endif

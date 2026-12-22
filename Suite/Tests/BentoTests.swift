@@ -1,16 +1,16 @@
 import Foundation
 
-@main struct TrailTests {
+@main struct BentoTests {
   static func main() throws {
     let fm = FileManager.default
     let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? fm.removeItem(at: root) }
-    precondition(Set(TrailItem.allCases.map(\.identifier)).count == 4)
-    let item = TrailItem.bar
+    precondition(Set(BentoItem.allCases.map(\.identifier)).count == 4)
+    let item = BentoItem.bar
     precondition(item.sibling(in: root) == nil)
-    let dest = root.appendingPathComponent("BarTrail.app")
+    let dest = root.appendingPathComponent("BentoBar.app")
     let contents = dest.appendingPathComponent("Contents")
-    let binary = contents.appendingPathComponent("MacOS/BarTrail")
+    let binary = contents.appendingPathComponent("MacOS/BentoBar")
     try fm.createDirectory(
       at: binary.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data("test".utf8).write(to: binary)
@@ -18,7 +18,7 @@ import Foundation
     func writeInfo(_ id: String) throws {
       try PropertyListSerialization.data(
         fromPropertyList: [
-          "CFBundleIdentifier": id, "CFBundleExecutable": "BarTrail", "CFBundlePackageType": "APPL",
+          "CFBundleIdentifier": id, "CFBundleExecutable": "BentoBar", "CFBundlePackageType": "APPL",
         ], format: .binary, options: 0
       ).write(to: contents.appendingPathComponent("Info.plist"))
     }
@@ -30,8 +30,8 @@ import Foundation
       print("FAIL — unsigned executable")
       exit(1)
     }
-    let parent = URL(fileURLWithPath: ".build/Trail Suite", isDirectory: true)
-    for installed in TrailItem.allCases {
+    let parent = URL(fileURLWithPath: ".build/Bento Suite", isDirectory: true)
+    for installed in BentoItem.allCases {
       guard let path = installed.sibling(in: parent), installed.isIntact(at: path) else {
         print("FAIL — could not verify", installed.rawValue)
         exit(1)

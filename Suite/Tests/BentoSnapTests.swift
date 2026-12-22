@@ -18,7 +18,7 @@ private final class FixtureWindow: ControllableWindow {
 }
 
 @main
-struct WindowTrailTests {
+struct BentoSnapTests {
   @MainActor static func main() {
     // AX coordinates start at the primary screen's top edge, even on a taller display.
     let left = WindowGeometry.accessibleFrame(
@@ -89,37 +89,37 @@ struct WindowTrailTests {
     precondition(session.apply(nil, to: detachedTarget, screens: screens) == nil)
     precondition(detachedTarget.bounds == left)
 
-    let suite = "WindowTrail.tests." + UUID().uuidString
+    let suite = "BentoSnap.tests." + UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     let model = WindowModel(defaults: defaults)
-    precondition(model.handle("windowtrail_status", [:])["enabled"] as? Bool == false)
-    precondition(model.handle("windowtrail_apply", ["layout": "left"])["error"] != nil)
-    precondition(model.handle("windowtrail_undo", [:])["error"] != nil)
-    precondition(model.handle("windowtrail_apply", ["layout": "random"])["error"] != nil)
-    precondition(model.handle("windowtrail_settings", ["enabled": true])["error"] != nil)
+    precondition(model.handle("bentosnap_status", [:])["enabled"] as? Bool == false)
+    precondition(model.handle("bentosnap_apply", ["layout": "left"])["error"] != nil)
+    precondition(model.handle("bentosnap_undo", [:])["error"] != nil)
+    precondition(model.handle("bentosnap_apply", ["layout": "random"])["error"] != nil)
+    precondition(model.handle("bentosnap_settings", ["enabled": true])["error"] != nil)
     precondition(!model.enabled)
-    precondition(model.handle("windowtrail_apply", ["layout": "undo"])["error"] != nil)
-    precondition(model.handle("windowtrail_settings", ["key": "C"])["error"] != nil)
+    precondition(model.handle("bentosnap_apply", ["layout": "undo"])["error"] != nil)
+    precondition(model.handle("bentosnap_settings", ["key": "C"])["error"] != nil)
     precondition(
-      model.handle("windowtrail_settings", ["layout": "left", "key": 9])["error"] != nil)
-    precondition(model.handle("windowtrail_settings", ["modifiers": "none"])["error"] != nil)
+      model.handle("bentosnap_settings", ["layout": "left", "key": 9])["error"] != nil)
+    precondition(model.handle("bentosnap_settings", ["modifiers": "none"])["error"] != nil)
     precondition(
-      model.handle("windowtrail_settings", ["modifiers": "controlOption"])["error"] == nil)
+      model.handle("bentosnap_settings", ["modifiers": "controlOption"])["error"] == nil)
     precondition(WindowModel(defaults: defaults).modifiers == .controlOption)
     precondition(
       model.handle(
-        "windowtrail_settings", ["layout": "right", "key": "←", "modifiers": "optionCommand"])[
+        "bentosnap_settings", ["layout": "right", "key": "←", "modifiers": "optionCommand"])[
           "error"] != nil)
     precondition(model.modifiers == .controlOption && model.keys["right"] == "→")
     precondition(
-      model.handle("windowtrail_settings", ["layout": "left", "key": "A"])["error"] == nil)
+      model.handle("bentosnap_settings", ["layout": "left", "key": "A"])["error"] == nil)
     precondition(WindowModel(defaults: defaults).keys["left"] == "A")
     precondition(
-      model.handle("windowtrail_settings", ["layout": "undo", "key": "off"])["error"] == nil)
+      model.handle("bentosnap_settings", ["layout": "undo", "key": "off"])["error"] == nil)
     precondition(model.keys["undo"] == "off")
     precondition(
-      (model.handle("windowtrail_layouts", [:])["layouts"] as? [[String: String]])?.count == 13)
-    print("WindowTrail geometry, per-window restore, shortcut settings and off switch passed")
+      (model.handle("bentosnap_layouts", [:])["layouts"] as? [[String: String]])?.count == 13)
+    print("BentoSnap geometry, per-window restore, shortcut settings and off switch passed")
   }
 }

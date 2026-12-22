@@ -27,14 +27,14 @@ import AppKit
     if control == nil { control = item("Control") }
     let menu = NSMenu()
     let symbol = state.collapsed ? "chevron.left.circle.fill" : "menubar.rectangle"
-    control?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "BarTrail")
-    control?.button?.toolTip = "BarTrail"
+    control?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "BentoBar")
+    control?.button?.toolTip = "BentoBar"
     if state.enabled {
       add(
         state.collapsed ? "Show Hidden Icons" : "Hide Icons Left of Divider", to: menu,
         action: #selector(toggleIcons))
     } else {
-      add("Enable BarTrail", to: menu, action: #selector(enable))
+      add("Enable BentoBar", to: menu, action: #selector(enable))
     }
     for group in state.visibleGroups {
       let row = NSMenuItem(title: group.name, action: nil, keyEquivalent: "")
@@ -43,8 +43,8 @@ import AppKit
       menu.addItem(row)
     }
     menu.addItem(.separator())
-    add("Open BarTrail…", to: menu, action: #selector(show))
-    add("Quit BarTrail", to: menu, action: #selector(quit))
+    add("Open BentoBar…", to: menu, action: #selector(show))
+    add("Quit BentoBar", to: menu, action: #selector(quit))
     control?.menu = menu
 
     // Each position owns its status item. Reordering changes the contents of those slots.
@@ -69,7 +69,7 @@ import AppKit
       return
     }
     if divider == nil { divider = item("Divider") }
-    // Width alone moves items to the left. BarTrail never reads or clicks other apps’ menus.
+    // Width alone moves items to the left. BentoBar never reads or clicks other apps’ menus.
     divider?.length = state.collapsed ? 10_000 : 16
     divider?.button?.title = state.collapsed ? "" : "│"
     divider?.button?.target = self

@@ -1,16 +1,22 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
-folder=".build/Trail Suite"
+folder=".build/Bento Suite"
 mkdir -p "$folder"
 flags=(-target "$(uname -m)-apple-macosx14.0" -swift-version 5 -parse-as-library -O -D SUITE_AGENT)
 ./build.sh
-ditto .build/AppTrail.app "$folder/AppTrail.app"
-swiftc Icon.swift -o .build/trail-artwork
+ditto .build/BentoClean.app "$folder/BentoClean.app"
+swiftc Icon.swift -o .build/bento-artwork
 
-for name in Trail WindowTrail ClipTrail BarTrail; do
+for name in Bento BentoSnap BentoClip BentoBar; do
   kind=${(U)name}
-  if [[ "$name" == "Trail" ]]; then kind=LAUNCHER; fi
+  case "$name" in
+    Bento) kind=LAUNCHER; identity=local.trail.Trail ;;
+    BentoSnap) identity=local.trail.WindowTrail ;;
+    BentoClip) identity=local.trail.ClipTrail ;;
+    BentoBar) identity=local.trail.BarTrail ;;
+    *) exit 1 ;;
+  esac
   app="$folder/$name.app"
   dst="$app/Contents"
   mkdir -p "$dst/MacOS" "$dst/Resources" ".build/$name.iconset"
@@ -21,23 +27,23 @@ for name in Trail WindowTrail ClipTrail BarTrail; do
   <key>CFBundleName</key><string>$name</string>
   <key>CFBundleDisplayName</key><string>$name</string>
   <key>CFBundleExecutable</key><string>$name</string>
-  <key>CFBundleIdentifier</key><string>local.trail.$name</string>
+  <key>CFBundleIdentifier</key><string>$identity</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>$name.icns</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>2.0.0</string>
+  <key>CFBundleVersion</key><string>6</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST
   plutil -lint "$dst/Info.plist"
-  .build/trail-artwork ".build/$name.iconset" "$dst/Resources/$name.icns" "$name"
+  .build/bento-artwork ".build/$name.iconset" "$dst/Resources/$name.icns" "$name"
   swiftc "${flags[@]}" -D "$kind" SuiteUI.swift AgentTransport.swift Suite/Shared/*.swift Suite/"$name"/*.swift -o "$dst/MacOS/$name"
   bridge="$dst/MacOS/${(L)name}-mcp"
   swiftc "${flags[@]}" -D "$kind" -D BRIDGE AgentTransport.swift Suite/Shared/UtilityTool.swift Suite/"$name"/Tools.swift -o "$bridge"
-  codesign --force --sign - --identifier "local.trail.$name.mcp" "$bridge"
-  codesign --force --sign - --identifier "local.trail.$name" "$app"
+  codesign --force --sign - --identifier "${identity}.mcp" "$bridge"
+  codesign --force --sign - --identifier "$identity" "$app"
   codesign --verify --strict --deep "$app"
 done
 echo "Built $PWD/$folder"

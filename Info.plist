@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-    <key>CFBundleName</key><string>AppTrail</string>
-    <key>CFBundleDisplayName</key><string>AppTrail</string>
-    <key>CFBundleExecutable</key><string>AppTrail</string>
+    <key>CFBundleName</key><string>BentoClean</string>
+    <key>CFBundleDisplayName</key><string>BentoClean</string>
+    <key>CFBundleExecutable</key><string>BentoClean</string>
     <key>CFBundleIdentifier</key><string>local.apptrail.Uninstaller</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleIconFile</key><string>AppTrail.icns</string>
-    <key>CFBundleShortVersionString</key><string>1.3</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleIconFile</key><string>BentoClean.icns</string>
+    <key>CFBundleShortVersionString</key><string>2.0.0</string>
+    <key>CFBundleVersion</key><string>6</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>NSDesktopFolderUsageDescription</key><string>AppTrail can scan an application you choose on your Desktop.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>AppTrail can scan an application you choose in Downloads.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>AppTrail can scan an application you choose in Documents.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>BentoClean can scan an application you choose on your Desktop.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>BentoClean can scan an application you choose in Downloads.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>BentoClean can scan an application you choose in Documents.</string>
 </dict></plist>

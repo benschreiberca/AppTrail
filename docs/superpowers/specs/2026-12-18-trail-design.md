@@ -1,3 +1,5 @@
+> Historical Trail 1.x design record. See the [current Bento release](../../Current-State.md) and [vision](../../Vision.md).
+
 # Trail on macOS
 
 The user chose separate utilities with a parent launcher. Ship a portable folder of five sibling applications. Each has an independent process, identity and permission boundary. Trail starts only the requested app. Closing Trail leaves running tools alone. Keep the existing AppTrail identity, file review and opt-in session controls. Avoid embedding privileged utilities in a monolithic process.

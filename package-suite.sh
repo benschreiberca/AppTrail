@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 if [[ $# == 0 ]]; then
   ./build-suite.sh
-  source_dir=".build/Trail Suite"
+  source_dir=".build/Bento Suite"
 elif [[ $# == 1 ]]; then
   source_dir="$1"
 else
@@ -13,9 +13,9 @@ else
 fi
 mkdir -p .build/installers
 work=$(mktemp -d "$PWD/.build/installer.XXXXXXXX")
-dest="$PWD/.build/installers/Trail-Suite-1.0.0-$(uname -m).pkg"
+dest="$PWD/.build/installers/Bento-Suite-2.0.0-$(uname -m).pkg"
 mkdir "$work/apps"
-for name in Trail AppTrail ClipTrail WindowTrail BarTrail; do
+for name in Bento BentoClean BentoClip BentoSnap BentoBar; do
   ditto --noextattr --norsrc "$source_dir/$name.app" "$work/apps/$name.app"
 done
 python3 Suite/Tests/check-distribution.py "$work/apps"
@@ -33,19 +33,19 @@ for entry in entries:
 file.write_bytes(plistlib.dumps(entries))
 PY
 pkgbuild --root "$work/apps" --component-plist "$work/components.plist" \
-  --identifier local.trail.suite --version 1.0.0 --ownership recommended \
-  --install-location "/Applications/Trail Suite" "$work/Trail.pkg"
-pkgutil --expand-full "$work/Trail.pkg" "$work/check"
+  --identifier local.trail.suite --version 2.0.0 --ownership recommended \
+  --install-location "/Applications/Bento Suite" "$work/Bento.pkg"
+pkgutil --expand-full "$work/Bento.pkg" "$work/check"
 python3 - "$work/check/PackageInfo" <<'PY'
 from xml.etree import ElementTree as ET
 import sys
 root = ET.parse(sys.argv[1]).getroot()
-assert root.get("install-location") == "/Applications/Trail Suite"
+assert root.get("install-location") == "/Applications/Bento Suite"
 assert root.get("identifier") == "local.trail.suite"
 assert root.find("scripts") is None
 assert len(root.findall("bundle-version/bundle")) == 5
 assert len(root.findall("relocate/bundle")) == 0
 PY
 python3 Suite/Tests/check-distribution.py "$work/check/Payload"
-mv "$work/Trail.pkg" "$dest"
+mv "$work/Bento.pkg" "$dest"
 shasum -a 256 "$dest"

@@ -117,19 +117,19 @@ import Combine
       return ["error": "Invalid tool or arguments."]
     }
     switch name {
-    case "windowtrail_status":
+    case "bentosnap_status":
       refresh()
       return [
         "enabled": enabled, "accessibility": trusted, "modifiers": modifiers.rawValue,
         "keys": keys, "unavailable": conflicts.sorted(),
       ]
-    case "windowtrail_layouts":
+    case "bentosnap_layouts":
       return [
         "layouts": WindowLayout.allCases.map {
           ["id": $0.rawValue, "title": $0.title, "key": keys[$0.rawValue] ?? "off"]
         }, "undo": keys["undo"] ?? "off", "choices": WindowShortcuts.choices,
       ]
-    case "windowtrail_settings":
+    case "bentosnap_settings":
       guard !args.isEmpty,
         let next = WindowModifiers(rawValue: (args["modifiers"] as? String) ?? modifiers.rawValue)
       else { return ["error": "Choose supported modifiers or a layout and key."] }
@@ -143,12 +143,12 @@ import Combine
       guard Self.valid(proposed) else { return ["error": "Choose an unused, supported key."] }
       configure(next, proposed)
       return ["ok": true, "unavailable": conflicts.sorted()]
-    case "windowtrail_apply":
+    case "bentosnap_apply":
       guard let id = args["layout"] as? String, let layout = WindowLayout(rawValue: id) else {
         return ["error": "Unknown layout."]
       }
       return perform(layout.rawValue)
-    case "windowtrail_undo": return perform("undo")
+    case "bentosnap_undo": return perform("undo")
     default: return ["error": "Unknown tool."]
     }
   }

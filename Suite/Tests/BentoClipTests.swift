@@ -27,7 +27,7 @@ import Foundation
   }
 }
 
-@main struct ClipTrailTests {
+@main struct BentoClipTests {
   @MainActor static func main() {
     let board = TestBoard()
     let model = ClipModel(board: board)
@@ -71,7 +71,7 @@ import Foundation
     precondition(model.clips.count == 2 && model.clips[0].id == first && model.clips[0].pinned)
     precondition(model.filtered("cafe", pinsOnly: false).map(\.id) == [first])
     precondition(model.filtered("", pinsOnly: true).count == 1)
-    precondition(model.handle("cliptrail_settings", ["limit": 10, "minutes": 15])["error"] == nil)
+    precondition(model.handle("bentoclip_settings", ["limit": 10, "minutes": 15])["error"] == nil)
     for i in 1...14 { record("Sample \(i)") }
     precondition(model.clips.count == 10 && model.clips.first?.text == "Sample 14")
     precondition(model.clips.last?.id == first && model.clips[8].text == "Sample 6")
@@ -80,16 +80,16 @@ import Foundation
     precondition(model.clips.last?.id == first)
     board.writesSucceed = false
     precondition(!model.copy(first))
-    let status = model.handle("cliptrail_status", [:])
+    let status = model.handle("bentoclip_status", [:])
     precondition(Set(status.keys) == ["recording", "minutes", "limit", "access"])
     for args: [String: Any] in [["limit": 0], ["limit": 10.1], ["minutes": true],
                                ["limit": 50, "minutes": -1], ["resume": true], [:]] {
-      precondition(model.handle("cliptrail_settings", args)["error"] != nil)
+      precondition(model.handle("bentoclip_settings", args)["error"] != nil)
     }
     precondition(model.limit == 10 && model.minutes == 15)
-    precondition(model.handle("cliptrail_pause", [:])["recording"] as? Bool == false)
+    precondition(model.handle("bentoclip_pause", [:])["recording"] as? Bool == false)
     record("during pause")
-    precondition(model.handle("cliptrail_resume", [:])["error"] != nil && !model.recording)
+    precondition(model.handle("bentoclip_resume", [:])["error"] != nil && !model.recording)
     model.start()
     model.poll(at: now)
     precondition(model.clips.first?.text == "Sample 14")
@@ -121,7 +121,7 @@ import Foundation
     precondition(!model.configure(limit: 10, minutes: 60))
     precondition(model.limit == 25 && model.minutes == 15)
     model.togglePin(model.clips[0].id)
-    guard model.handle("cliptrail_settings", ["limit": 10])["error"] != nil,
+    guard model.handle("bentoclip_settings", ["limit": 10])["error"] != nil,
           model.clips.count == 11, model.limit == 25 else {
       print("FAIL: an agent must not immediately evict clips by reducing the limit")
       exit(1)
@@ -137,7 +137,7 @@ import Foundation
       print("FAIL: system access revocation must pause even without a new copy")
       exit(1)
     }
-    precondition(Set(utilityTools.map(\.name)) == ["cliptrail_status", "cliptrail_pause", "cliptrail_settings"])
+    precondition(Set(utilityTools.map(\.name)) == ["bentoclip_status", "bentoclip_pause", "bentoclip_settings"])
     let sleepyBoard = TestBoard()
     let sleepy = ClipModel(board:sleepyBoard)
     sleepy.start()
@@ -146,6 +146,6 @@ import Foundation
     sleepy.pause()
     _ = sleepy.configure(limit:50,minutes:0)
     guard sleepy.clips.isEmpty else { print("FAIL — an expired clip survived retention extension"); exit(1) }
-    print("ClipTrail tests passed")
+    print("BentoClip tests passed")
   }
 }

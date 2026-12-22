@@ -120,7 +120,7 @@ struct Product: Identifiable {
         atPath: u.appendingPathComponent("Contents/MacOS").appendingPathComponent(exec).path)
     else {
       throw Problem(
-        "Choose a third-party Mac app with a valid bundle identifier. Apple apps and AppTrail are protected."
+        "Choose a third-party Mac app with a valid bundle identifier. Apple apps and BentoClean are protected."
       )
     }
     stamp = token

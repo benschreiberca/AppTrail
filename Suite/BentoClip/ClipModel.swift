@@ -227,9 +227,9 @@ struct Clip: Identifiable {
 
   func handle(_ name: String, _ args: [String: Any]) -> [String: Any] {
     switch name {
-    case "cliptrail_status" where args.isEmpty: break
-    case "cliptrail_pause" where args.isEmpty: pause()
-    case "cliptrail_settings":
+    case "bentoclip_status" where args.isEmpty: break
+    case "bentoclip_pause" where args.isEmpty: pause()
+    case "bentoclip_settings":
       let newLimit = args["limit"] as? Int ?? limit
       let newMinutes = args["minutes"] as? Int ?? minutes
       let cutoff = Date().addingTimeInterval(-Double(newMinutes) * 60)
@@ -241,7 +241,7 @@ struct Clip: Identifiable {
             newLimit >= clips.count,
             newMinutes == 0 || !clips.contains(where: { $0.date <= cutoff }),
             configure(limit: newLimit, minutes: newMinutes)
-      else { return ["error": "Unsupported or destructive change. Review settings locally in ClipTrail."] }
+      else { return ["error": "Unsupported or destructive change. Review settings locally in BentoClip."] }
     default: return ["error": "Unknown command or invalid arguments."]
     }
     return ["recording": recording, "access": access.rawValue, "limit": limit, "minutes": minutes]

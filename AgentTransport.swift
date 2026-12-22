@@ -3,20 +3,20 @@ import Foundation
 
 typealias Object = [String: Any]
 enum Channel {
-  #if BARTRAIL
-    static let appName = "BarTrail"
-  #elseif CLIPTRAIL
-    static let appName = "ClipTrail"
-  #elseif WINDOWTRAIL
-    static let appName = "WindowTrail"
+  #if BENTOBAR
+    static let appName = "BentoBar"
+  #elseif BENTOCLIP
+    static let appName = "BentoClip"
+  #elseif BENTOSNAP
+    static let appName = "BentoSnap"
   #elseif LAUNCHER
-    static let appName = "Trail"
+    static let appName = "Bento"
   #else
-    static let appName = "AppTrail"
+    static let appName = "BentoClean"
   #endif
   static var path: String {
     #if TESTING || INTEGRATION || SUITE_TESTS
-      if let test = ProcessInfo.processInfo.environment["APPTRAIL_TEST_SOCKET"] { return test }
+      if let test = ProcessInfo.processInfo.environment["BENTOCLEAN_TEST_SOCKET"] { return test }
     #endif
     return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
       "Library/Application Support/\(appName)/control.sock"
@@ -90,9 +90,9 @@ enum Channel {
   @main struct Bridge {
     #if SUITE_AGENT
     static let tools = utilityTools.map(\.schema)
-    static let version = "1.0"
+    static let version = "2.0.0"
     #else
-    static let version = "1.3"
+    static let version = "2.0.0"
     static func tool(
       _ suffix: String, _ description: String, _ fields: [String: String] = [:],
       required: [String] = [], read: Bool = false
@@ -102,7 +102,7 @@ enum Channel {
         "type": "object", "properties": props, "required": required, "additionalProperties": false,
       ]
       return [
-        "name": "apptrail_" + suffix, "description": description, "inputSchema": schema,
+        "name": "bentoclean_" + suffix, "description": description, "inputSchema": schema,
         "annotations": ["readOnlyHint": read, "openWorldHint": false],
       ]
     }
@@ -114,7 +114,7 @@ enum Channel {
         "apps",
         "List installed third-party apps with last-used dates and running status. Optional search.",
         ["search": "string"], read: true),
-      tool("refresh", "Refresh installed apps, running state and last-use metadata in AppTrail."),
+      tool("refresh", "Refresh installed apps, running state and last-use metadata in BentoClean."),
       tool(
         "request_open", "Prompt the user to open one installed application.",
         ["bundleID": "string"], required: ["bundleID"]),
@@ -135,10 +135,10 @@ enum Channel {
       tool("permissions", "Show the local permissions panel. Only the user can change grants."),
       tool(
         "request_trash",
-        "Ask the user to confirm the current selection in AppTrail. Cannot confirm or bypass a prompt.",
+        "Ask the user to confirm the current selection in BentoClean. Cannot confirm or bypass a prompt.",
         ["reviewID": "string"], required: ["reviewID"]),
       tool(
-        "request_undo", "Ask the user to restore the last batch. Requires confirmation in AppTrail."
+        "request_undo", "Ask the user to restore the last batch. Requires confirmation in BentoClean."
       ),
     ]
     #endif
@@ -209,7 +209,7 @@ enum Channel {
   // A single local listener, only while enabled. There is no TCP or HTTP endpoint.
   final class AgentListener {
     private var source: DispatchSourceRead?
-    private let queue = DispatchQueue(label: "apptrail.agent", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "bentoclean.agent", qos: .userInitiated)
     func start(_ handler: @escaping (Object) -> Object) -> Bool {
       guard source == nil else { return false }
       let path = Channel.path
