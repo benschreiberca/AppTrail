@@ -15,6 +15,7 @@ Bento ships as five independently runnable Mac apps in one folder. Use the launc
 ## What has been checked
 
 - **Build and packaging.** The local Apple Silicon build and expanded installer payload passed checks for all five identities, versions, icons, code signatures and MCP tool lists.
+- **Installed apps.** Homebrew built 2.0.0 from the GitHub source archive. The formula tests passed. All five installed apps finished launching individually on an Apple Silicon Mac. These startup checks left system permissions unchanged.
 - **Core behavior.** Tests cover file matching and selection, Trash and restore using temporary fixtures, window geometry, text history rules, group editing and launcher bundle validation.
 - **Agent access.** Tests cover disabled access, local message handling and the nine BentoBar commands using an isolated connection. All five servers advertise 30 tools in total. See [agent setup and limits](SuiteAgents.md).
 
