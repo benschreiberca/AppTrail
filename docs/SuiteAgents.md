@@ -5,14 +5,14 @@ The launcher and each app have independent local stdio servers. Register the exe
 ## BarTrail example
 
 1. Launch BarTrail. Choose **MCP off · Set Up…**. Review the commands and copy the executable path.
-2. Register the executable with your client. These examples assume the suite is on your Desktop. Choose either example, or use your client's local server configuration.
+2. Register the executable with your client. These examples use the stable Homebrew path. For a manual or Installer copy, use the path shown in the app. Choose either example, or use your client's local server configuration.
 3. In BarTrail choose **Enable for This Session**. Refresh the client's tools if necessary.
 4. Try “Create a Design group, add Preview and switch to names with icons.” The request uses the installed app catalog, group creation, shortcut membership and style operations.
 5. Click **Turn Off** beside MCP or quit the utility to disconnect. Closing a utility window can leave the menu bar app running. Quitting Trail ends only the launcher session.
 
 ```sh
-codex mcp add bartrail -- "$HOME/Desktop/Trail Suite/BarTrail.app/Contents/MacOS/bartrail-mcp"
-claude mcp add --transport stdio bartrail -- "$HOME/Desktop/Trail Suite/BarTrail.app/Contents/MacOS/bartrail-mcp"
+codex mcp add bartrail -- "$(brew --prefix trail-suite)/libexec/BarTrail.app/Contents/MacOS/bartrail-mcp"
+claude mcp add --transport stdio bartrail -- "$(brew --prefix trail-suite)/libexec/BarTrail.app/Contents/MacOS/bartrail-mcp"
 ```
 
 | App | Binary in its Contents/MacOS folder | Available commands |

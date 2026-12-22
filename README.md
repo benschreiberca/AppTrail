@@ -10,6 +10,19 @@ Trail is a launcher and four independent native Swift apps. Start one utility, c
 | [ClipTrail](docs/ClipTrail.md) | Search and pin recent plain text | Choose **Start Recording** when ready |
 | [BarTrail](docs/BarTrail.md) | Hide a section of the menu bar and arrange app shortcuts | Create a group or Command-drag the divider |
 
+## Install with Homebrew
+
+This repository is a Homebrew tap. Review the [formula](Formula/trail-suite.rb) and install the five apps together from the pinned release.
+
+```sh
+brew tap benschreiberca/apptrail https://github.com/benschreiberca/AppTrail.git
+brew trust --formula benschreiberca/apptrail/trail-suite
+brew install --formula benschreiberca/apptrail/trail-suite
+trail-suite
+```
+
+See [installation and updates](docs/Installation.md) for Finder integration, MCP paths, alternate package builds and removal. The Homebrew build uses the local Apple toolchain. A separate unsigned macOS installer can be built with `./package-suite.sh`.
+
 ## Build the complete suite
 
 Use macOS 14 or newer with current Apple command line developer tools and Python 3 for tests. The scripts build for the current CPU and sign locally. There are no package downloads.
