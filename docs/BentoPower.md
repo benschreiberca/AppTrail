@@ -1,6 +1,6 @@
 # BentoPower · Battery Management and Keep Awake
 
-December 25, 2026 · Standalone preview 0.4.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
+December 25, 2026 · Standalone preview 0.4.1. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
 
 ## What works in this preview
 

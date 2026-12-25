@@ -163,11 +163,23 @@ struct KeepAwakePage: View {
             .system(size: 11, weight: .bold)
           ).tracking(1.3)
         }.foregroundColor(Color.white.opacity(0.86))
-        Text(
-          active ? model.sessionStatus : (draft.mode == .timer ? "For " + draft.label : draft.label)
-        ).font(
-          .system(size: 25, weight: .bold, design: .rounded)
-        ).foregroundColor(.white).lineLimit(2).truncationMode(.middle).minimumScaleFactor(0.78)
+        Group {
+          let task = model.session?.config ?? draft
+          if task.mode == .download, let file = task.file {
+            let name = file.deletingPathExtension().lastPathComponent
+            VStack(alignment: .leading, spacing: 0) {
+              Text("Until \(name)").lineLimit(1).truncationMode(.middle)
+              Text("finishes downloading")
+            }.help(name).accessibilityElement(children: .combine)
+          } else {
+            Text(
+              active
+                ? model.sessionStatus : (draft.mode == .timer ? "For " + draft.label : draft.label)
+            )
+            .lineLimit(2).truncationMode(.middle)
+          }
+        }.font(.system(size: 25, weight: .semibold)).foregroundColor(.white).minimumScaleFactor(
+          0.78)
         Button {
           if active {
             model.stopSession("Session stopped. macOS manages idle sleep again.")
@@ -191,7 +203,8 @@ struct KeepAwakePage: View {
       }.frame(maxWidth: .infinity, alignment: .leading)
       Spacer(minLength: 180)
     }.padding(.horizontal, 23).padding(.vertical, 18).frame(maxWidth: .infinity)
-      .background(NightScene()).clipShape(RoundedRectangle(cornerRadius: 16))
+      .background(TaskBackdrop(mode: model.session?.config.mode ?? draft.mode))
+      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
   private func detail(_ key: String, _ value: String) -> some View {
     HStack {
@@ -366,53 +379,65 @@ struct KeepAwakePage: View {
   }()
 }
 
-private struct NightScene: View {
+private struct TaskBackdrop: View {
+  let mode: AwakeMode
+
+  private var symbol: String {
+    switch mode {
+    case .download: return "arrow.down.to.line"
+    case .application: return "macwindow"
+    case .timer: return "timer"
+    case .until: return "clock"
+    case .unlimited: return "hand.raised"
+    case .automatic: return "bolt.fill"
+    }
+  }
+
   var body: some View {
-    Canvas { context, size in
-      let w = size.width
-      let h = size.height
-      context.fill(
-        Path(CGRect(origin: .zero, size: size)),
-        with: .linearGradient(
-          Gradient(colors: [
-            Color(red: 0.10, green: 0.13, blue: 0.31), Color(red: 0.22, green: 0.23, blue: 0.56),
-            Color(red: 0.42, green: 0.45, blue: 0.83),
-          ]), startPoint: .zero, endPoint: .init(x: w, y: h)))
-      for i in 0..<44 {
-        let x = w * (0.40 + CGFloat((i * 41) % 101) / 170)
-        let y = h * (0.05 + CGFloat((i * 73) % 101) / 132)
-        let r: CGFloat = i % 5 == 0 ? 1.5 : 0.8
-        context.fill(
-          Path(ellipseIn: CGRect(x: x, y: y, width: 2 * r, height: 2 * r)),
-          with: .color(.white.opacity(i % 3 == 0 ? 0.85 : 0.42)))
+    ZStack(alignment: .trailing) {
+      LinearGradient(
+        colors: [
+          Color(red: 0.105, green: 0.105, blue: 0.32),
+          Color(red: 0.24, green: 0.19, blue: 0.68),
+          Color(red: 0.27, green: 0.31, blue: 0.95),
+          Color(red: 0.04, green: 0.74, blue: 0.87),
+        ], startPoint: .leading, endPoint: UnitPoint(x: 1.04, y: 0.88))
+      Canvas { context, size in
+        let w = size.width
+        let h = size.height
+        // Keep the left side clear for the task name, including two-line titles.
+        for step in 0..<26 {
+          let t = CGFloat(step) / 25
+          var line = Path()
+          line.move(to: CGPoint(x: w * 0.39, y: h * (1.04 + 0.38 * t)))
+          line.addCurve(
+            to: CGPoint(x: w + 8, y: h * (0.76 - 1.36 * t)),
+            control1: CGPoint(x: w * 0.73, y: h * (1.03 - 0.16 * t)),
+            control2: CGPoint(x: w * 0.72, y: h * (0.06 + 0.8 * t)))
+          context.stroke(line, with: .color(.white.opacity(0.22)), lineWidth: 0.8)
+        }
       }
-      let center = CGPoint(x: w - 115, y: h * 0.39)
-      for radius in [69.0, 52, 39] {
-        context.fill(
-          Path(
-            ellipseIn: CGRect(
-              x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)),
-          with: .color(.white.opacity(0.055)))
-      }
-      context.draw(
-        Text(Image(systemName: "moon.stars.fill")).font(.system(size: 49)).foregroundColor(
-          Color(red: 1, green: 0.94, blue: 0.75)), at: center)
-      for layer in 0...2 {
-        var hill = Path()
-        hill.move(to: CGPoint(x: w * 0.33, y: h))
-        let dy = CGFloat(layer) * h * 0.12
-        hill.addCurve(
-          to: CGPoint(x: w, y: h * 0.46 + dy),
-          control1: CGPoint(x: w * 0.60, y: h * (0.21 + CGFloat(layer) * 0.29)),
-          control2: CGPoint(x: w * 0.74, y: h * 1.35 - dy))
-        hill.addLine(to: CGPoint(x: w, y: h))
-        hill.closeSubpath()
-        let colors = [
-          Color(red: 0.39, green: 0.42, blue: 0.79), Color(red: 0.23, green: 0.27, blue: 0.6),
-          Color(red: 0.12, green: 0.16, blue: 0.4),
-        ]
-        context.fill(hill, with: .color(colors[layer].opacity(0.91)))
-      }
-    }.accessibilityHidden(true)
+      ZStack {
+        let tile = RoundedRectangle(cornerRadius: 21, style: .continuous)
+        tile.fill(.white.opacity(0.16))
+          .overlay(tile.strokeBorder(.white.opacity(0.36), lineWidth: 1))
+          .rotationEffect(.degrees(15)).offset(x: 14, y: -3)
+        tile.fill(
+          LinearGradient(
+            colors: [
+              Color(red: 0.44, green: 0.55, blue: 1), Color(red: 0.19, green: 0.18, blue: 0.77),
+            ],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .overlay(
+          tile.strokeBorder(
+            LinearGradient(
+              colors: [.white.opacity(0.78), .white.opacity(0.23)],
+              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
+        )
+        .shadow(color: Color(red: 0.07, green: 0.07, blue: 0.4).opacity(0.32), radius: 10, y: 6)
+        Image(systemName: symbol).font(.system(size: 37, weight: .semibold)).foregroundColor(.white)
+      }.frame(width: 78, height: 78).padding(.trailing, 69)
+    }.accessibilityHidden(true).allowsHitTesting(false)
   }
 }
