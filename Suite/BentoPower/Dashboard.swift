@@ -3,14 +3,16 @@ import Combine
 import SwiftUI
 
 enum PowerPage: String, CaseIterable {
-  case plan = "Power plan"
+  case plan = "Battery Management"
+  case keep = "Keep Awake"
   case health = "Battery health"
   case history = "Charge history"
   case linux = "Linux server"
   case agents = "Agent access"
   var icon: String {
     switch self {
-    case .plan: return "sparkles"
+    case .plan: return "battery.100"
+    case .keep: return "cup.and.saucer.fill"
     case .health: return "heart"
     case .history: return "chart.xyaxis.line"
     case .linux: return "terminal"
@@ -20,6 +22,7 @@ enum PowerPage: String, CaseIterable {
   var subtitle: String {
     switch self {
     case .plan: return ""
+    case .keep: return "Keep this Mac available for a task, a time window or a recurring routine."
     case .health: return "Live readings and battery condition reported by this Mac."
     case .history: return "See when your Mac used the adapter or ran on battery."
     case .linux: return "For a laptop running Linux directly, including a Tailscale host."
@@ -38,7 +41,14 @@ enum PowerPage: String, CaseIterable {
   @Published var updated = Date()
   @Published var loading = false
   @Published var clearPrompt = false
-  private let hold = IdleHold()
+  let hold = IdleHold()
+  @Published var draft = AwakeConfig()
+  @Published var session: AwakeSession?
+  @Published var sessionNote: String?
+  var deadlineTimer: Timer?
+  var observations = Set<AnyCancellable>()
+  var powerSource: CFRunLoopSource?
+  var isMonitoring = false
   private var lastHealth = Date.distantPast
   private var health: (Int?, Int?, String?) = (nil, nil, nil)
   private let storage = UserDefaults.standard
@@ -53,7 +63,6 @@ enum PowerPage: String, CaseIterable {
   }
   func select(_ p: Profile) {
     if p != profile {
-      if awake { setAwake(false) }
       profile = p
       storage.set(p.rawValue, forKey: "usage")
     }
@@ -69,7 +78,7 @@ enum PowerPage: String, CaseIterable {
     if !r.needsService { r.condition = health.2 ?? r.condition }
     reading = r
     updated = now
-    if awake && !r.canHold(profile) { setAwake(false) }
+    if let session { reconcile(session, now: now) }
     if let percent = r.charge, let ac = r.ac {
       let old = history.values.last?.time
       history.add(percent, ac, now)
@@ -91,14 +100,6 @@ enum PowerPage: String, CaseIterable {
     history = History()
     storage.removeObject(forKey: "batteryHistory")
   }
-  func setAwake(_ requested: Bool) {
-    if requested { refresh() }
-    let value = requested && reading.canHold(profile)
-    error =
-      hold.set(value)
-      ? nil : "macOS could not change idle sleep. Quit to release any remaining request."
-    awake = hold.active
-  }
   func handle(_ name: String, _ args: Object) -> Object {
     if name == "bentopower_profiles" {
       return [
@@ -119,6 +120,9 @@ enum PowerPage: String, CaseIterable {
       "idleHold": awake, "chargeControl": "Managed by macOS",
       "sampleTime": ISO8601DateFormatter().string(from: updated),
     ]
+    data["sessionMode"] = session?.config.mode.rawValue
+    data["sessionArmed"] = session != nil
+    data["displayHold"] = awake && session?.config.displayOn == true
     data["chargePercent"] = reading.charge
     data["cycles"] = reading.cycles
     data["maximumCapacityPercent"] = reading.health
@@ -131,7 +135,7 @@ enum PowerPage: String, CaseIterable {
 struct Dashboard: View {
   @ObservedObject var model: PowerModel
   @ObservedObject var agent: SuiteAgent
-  private let timer = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
+
   private var r: Reading { model.reading }
   private var mint: Color { Color(nsColor: .systemTeal) }
   private var profile: Profile { model.profile }
@@ -183,6 +187,7 @@ struct Dashboard: View {
             }
             switch page {
             case .plan: planPage
+            case .keep: KeepAwakePage(model: model)
             case .health: healthPage
             case .history:
               graph
@@ -201,8 +206,11 @@ struct Dashboard: View {
       SuiteAgentFooter(agent: agent) {
         Label("Battery · Read only", systemImage: "lock.shield")
         Divider().frame(height: 13)
-        Text(model.awake ? "Idle sleep paused on AC" : "Idle sleep · System")
-        if model.awake { Button("Release") { model.setAwake(false) } }
+        Text(
+          model.awake
+            ? (model.session?.config.displayOn == true ? "Mac and display awake" : "Mac kept awake")
+            : model.session == nil ? "Keep Awake off" : "Keep Awake waiting")
+        if model.session != nil { Button("Stop") { model.stopSession() } }
         Spacer()
         Text(model.updated, style: .time).foregroundColor(.secondary)
       }
@@ -212,18 +220,6 @@ struct Dashboard: View {
           model?.handle(name, args) ?? ["error": "Unavailable"]
         }
       }
-      .onReceive(timer) { _ in model.refresh() }
-      .onReceive(
-        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
-      ) { _ in model.refresh() }
-      .onReceive(
-        NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
-      ) { _ in model.refresh() }
-      .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification))
-    { _ in
-      model.setAwake(false)
-      agent.stop()
-    }
       .alert("Clear battery history?", isPresented: $model.clearPrompt) {
         Button("Clear", role: .destructive) { model.clear() }
         Button("Cancel", role: .cancel) {}
@@ -278,24 +274,44 @@ struct Dashboard: View {
         Text("BentoPower").font(.system(size: 18, weight: .bold, design: .rounded))
       }.padding(.bottom, 22).padding(.leading, 3)
       ForEach(PowerPage.allCases, id: \.self) { item in
-        if item == .linux { Divider().padding(.horizontal, 10).padding(.vertical, 12) }
+        let primary = item == .plan || item == .keep
+        let active = item == page
+        if item == .health { Divider().padding(.horizontal, 10).padding(.vertical, 13) }
+        if item == .linux { Divider().padding(.horizontal, 10).padding(.vertical, 10) }
         Button {
           model.page = item
         } label: {
-          HStack(spacing: 10) {
-            Image(systemName: item.icon).font(.system(size: 15, weight: .medium)).frame(width: 20)
-            Text(item.rawValue).font(.system(size: 14, weight: item == page ? .semibold : .regular))
-            Spacer()
-          }.padding(.horizontal, 12).frame(height: 37)
-            .foregroundColor(item == page ? accent : .primary)
+          HStack(spacing: 9) {
+            if primary {
+              Image(systemName: item.icon).font(.system(size: 14, weight: .semibold))
+                .frame(width: 27, height: 27).foregroundColor(.white)
+                .background(
+                  RoundedRectangle(cornerRadius: 8).fill(
+                    item == .plan
+                      ? Color(red: 0.02, green: 0.56, blue: 0.46)
+                      : Color(red: 0.34, green: 0.34, blue: 0.78)))
+            } else {
+              Image(systemName: item.icon).font(.system(size: 15, weight: .medium)).frame(width: 27)
+            }
+            Text(item.rawValue).font(
+              .system(size: primary ? 14 : 13, weight: primary || active ? .semibold : .regular)
+            ).lineLimit(1).minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+            if item == .keep && model.session != nil {
+              Circle().fill(model.awake ? Color.green : Color.orange).frame(width: 8, height: 8)
+                .accessibilityLabel(model.awake ? "Active" : "Waiting")
+            }
+          }.padding(.horizontal, 10).frame(height: primary ? 46 : 36)
+            .foregroundColor(active && !primary ? accent : .primary)
             .background(
-              RoundedRectangle(cornerRadius: 8).fill(item == page ? accent.opacity(0.12) : .clear)
+              RoundedRectangle(cornerRadius: 10).fill(
+                active ? (item == .keep ? Color.indigo : accent).opacity(0.13) : .clear)
             )
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(item == page ? .isSelected : [])
+        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
       }
       Spacer()
-    }.padding(.horizontal, 12).padding(.top, 21).frame(width: 196).background(.regularMaterial)
+    }.padding(.horizontal, 12).padding(.top, 21).frame(width: 229).background(.regularMaterial)
   }
   private var planPage: some View {
     let plan = r.plan(profile)
@@ -372,9 +388,9 @@ struct Dashboard: View {
           holdButton
         }.font(.callout)
       }
-      if model.awake || profile.allowsHold && plan.warning == nil {
+      if profile.allowsHold && plan.warning == nil {
         Text(
-          "Keep Awake stops if you unplug, switch profiles, quit or the Mac gets too hot. Lid sleep still applies."
+          "Keep Awake has its own timer and power rules. Switching battery profiles leaves your session running."
         ).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       Button {
@@ -426,17 +442,12 @@ struct Dashboard: View {
     }.padding(.horizontal, 19).padding(.vertical, 16)
   }
   private var holdButton: some View {
-    Group {
-      if model.awake {
-        Button("End Keep Awake") { model.setAwake(false) }
-      } else if r.canHold(profile) {
-        Button("Keep Awake") { model.setAwake(true) }.buttonStyle(.borderedProminent).tint(
-          Color(red: 0, green: 0.43, blue: 0.37))
-      } else {
-        Text(r.ac == false ? "Plug in to use" : "Unavailable").font(.caption).foregroundColor(
-          .secondary)
+    Button(model.session == nil ? "Keep Awake…" : "View session") {
+      if model.session == nil && (profile == .server || profile == .headless) {
+        model.draft = AwakeConfig(mode: .unlimited)
       }
-    }
+      model.page = .keep
+    }.buttonStyle(.borderedProminent).tint(Color(red: 0, green: 0.43, blue: 0.37))
   }
   private func openSettings() {
     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.battery")!)
@@ -558,19 +569,3 @@ struct Dashboard: View {
     }.padding(16).modifier(SuiteSurface())
   }
 }
-
-#if !POWER_TESTS
-  final class PowerDelegate: NSObject, NSApplicationDelegate {
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-  }
-  @main struct PowerApp: App {
-    @NSApplicationDelegateAdaptor(PowerDelegate.self) var delegate
-    @StateObject var model = PowerModel()
-    @StateObject var agent = SuiteAgent()
-    var body: some Scene {
-      WindowGroup("BentoPower") {
-        Dashboard(model: model, agent: agent).frame(idealWidth: 1000, idealHeight: 710)
-      }.commands { CommandGroup(replacing: .newItem) {} }
-    }
-  }
-#endif

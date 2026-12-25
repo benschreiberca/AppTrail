@@ -1,14 +1,32 @@
-# BentoPower · Battery health by use case
+# BentoPower · Battery Management and Keep Awake
 
-December 25, 2026 · Standalone preview 0.2.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
+December 25, 2026 · Standalone preview 0.3.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
 
 ## What works in this preview
 
 Build with `./build-power.sh` using Xcode with both Intel and Apple silicon Swift libraries. Run `./test-power.sh` to verify the build. Open `.build/power/BentoPower.app` on macOS 12 or later. The universal app uses a local ad hoc signature. It has no Developer ID or notarization.
 
-Open **Power plan** and pick Home server, Headless Mac, At my desk, Everyday or Travel. Each plan gives three recommendations with a reason and the relevant action where available. **Battery settings** opens macOS controls. **Keep Awake** temporarily prevents idle sleep while on external power. Switching profiles releases that request. A service warning, serious thermal pressure or a missing battery reading takes priority over normal advice.
+### Battery Management (⌘1)
 
-From Everyday, BentoPower suggests At my desk when at least 90% of two or more hours of observed use was on external power in the past day. The suggestion excludes gaps longer than 11 minutes and never changes your profile for you. The sidebar opens Power plan, Battery health, Charge history, Linux server and Agent access. Click the charge indicator or the health summary to see detailed readings.
+Choose Home server, Headless Mac, At my desk, Everyday or Travel on the main page. Each profile explains three recommendations and links to relevant actions. **Battery settings** opens macOS controls. A service warning, serious thermal pressure or a missing battery reading takes priority over normal advice. Changing profiles leaves Keep Awake sessions alone.
+
+From Everyday, BentoPower suggests At my desk when at least 90% of two or more hours of observed use was on external power in the past day. The suggestion excludes gaps longer than 11 minutes and never changes your profile for you. The secondary sidebar links open Battery health, Charge history, Linux server and Agent access. Click the charge indicator or the health summary to see detailed readings.
+
+### Keep Awake (⌘2)
+
+Use the cup in the menu bar for a quick session on external power, to add 15 minutes or to stop. In the main window, choose one session or automatic rule at a time.
+
+- **Duration**, **Until** and **Indefinite** keep the Mac awake for 1–1,440 minutes, until a date and time, or until stopped.
+- **App** ends when the selected running app quits. **Download** watches a partial download and ends when that file disappears. Cancellation, a rename or a move can also end the session.
+- **Automatic** follows external power, active charging, an external display, a running or frontmost app, a mounted drive or a daily time range. Overnight schedules work. A rule can resume while BentoPower is running. It cannot wake a sleeping Mac.
+
+The display can sleep by default. Turn on **Also keep the display on** for presentations. Unplugging ends a manual session by default and pauses an external-power-only rule. Optional battery use has a 25% default reserve, adjustable from 20% to 60%. A battery service warning, serious thermal pressure or missing power or thermal readings end a session.
+
+Closing the window leaves Keep Awake in the menu bar and turns off agent access. Quitting releases the request and clears the rule. Sessions prevent idle sleep only. They do not override closing the lid, an explicit Sleep command or screen locking. BentoPower does not simulate mouse input or change persistent macOS sleep settings.
+
+Developers can run `./test-power-session.sh` on external power to check short-lived system and display requests with macOS, including expiry, extension, automatic activation and release.
+
+### Monitoring and platform limits
 
 The app samples power every 15 seconds while running and refreshes battery health about every 30 minutes or on manual refresh. It records up to 24 hours of local charge samples at approximately five-minute intervals, with extra samples on power transitions. Clear removes the saved graph. System thermal state is separate from battery temperature. Capacity estimates appear only where comparable values are available.
 
@@ -16,7 +34,7 @@ macOS retains control over charging and lid sleep. On the Early 2015 13-inch Ret
 
 The [Linux companion](../Linux/README.md) runs directly on the Linux host. It can set and restore driver-supported charge thresholds, and separately install or remove an AC lid rule on systemd. It does not set a shutdown policy, force discharging or guarantee automatic restart. It is tested against fixtures only.
 
-The footer exposes two read-only, session-only MCP tools, `bentopower_status` and `bentopower_profiles`. Use the executable path shown in the setup sheet. Same-user processes can call the tools during an enabled session. No readings are sent to a remote server by the app.
+The footer lets you enable two read-only, session-only MCP tools, `bentopower_status` and `bentopower_profiles`. Use the executable path shown in the setup sheet. Same-user processes can call the tools during an enabled session. Status includes the session mode and whether the Mac and display are held awake. It omits the watched app, drive and download. No readings are sent to a remote server by the app.
 
 ## Design goals and remaining hardware checks
 
@@ -35,7 +53,7 @@ Show the active charging policy independently of the suggested range. A charge g
 | Home server running Linux | Keep services awake on AC with the lid closed. Prefer a supported charging ceiling and reserve for outages. | Linux driver features, actual lid handler, cooling under load, shutdown on low power, boot and remote access after outage. |
 | Headless Mac | Allow display sleep and optionally hold off idle sleep on AC. Release the hold on battery, quit or serious thermal pressure. | A macOS idle assertion cannot promise lid-closed operation. Use a ventilated, open-lid setup when closed-display operation is unavailable. |
 | Desk with external display | Prefer Apple charging optimization or a supported charge limit. Keep normal display sleep. | Verify actual power, display, keyboard and pointing device setup before relying on closed-display mode. |
-| Travel | Release temporary awake requests and offer a full charge before departure. | Show how to return to the previous policy. Preserve normal battery sleep protections. |
+| Travel | Offer to stop an existing session and suggest a full charge before departure. | Show how to return to the previous policy. Preserve normal battery sleep protections. |
 
 ## Charging policy
 
@@ -66,7 +84,7 @@ Use the [Bento design](Design.md) and an independent, session-only MCP switch. S
 1. Identify the Intel MacBook model, host OS, available charger controls and battery condition. Keep all access read-only until the user applies a profile.
 2. Check measurements against the OS, including an absent battery, missing sensors and stale values. Simulate unsupported settings, partial writes and driver rounding.
 3. Test plugged-in idle and lid closure separately. Confirm actual network reachability and temperatures under a representative load. Keep a local recovery path while testing.
-4. Confirm behavior on power loss and restoration, including a lid already closed. Retain low-battery shutdown protection. Verify no unwanted hold survives quitting or disabling a profile.
+4. Confirm behavior on power loss and restoration, including a lid already closed. Retain low-battery shutdown protection. Verify no unwanted hold survives quitting or stopping a session.
 5. Verify restoration, reboots and agent-off behavior before recommending unattended use.
 
 ## Technical references

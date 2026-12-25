@@ -90,14 +90,17 @@ enum Sensors {
 final class IdleHold {
   private var id: IOPMAssertionID = 0
   var active: Bool { id != 0 }
-  func set(_ enabled: Bool) -> Bool {
+  func set(_ enabled: Bool, display: Bool = false) -> Bool {
     if active == enabled { return true }
     if enabled {
       var token: IOPMAssertionID = 0
       guard
         IOPMAssertionCreateWithName(
-          kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, UInt32(kIOPMAssertionLevelOn),
-          "BentoPower • On AC" as CFString, &token) == kIOReturnSuccess
+          (display
+            ? kIOPMAssertionTypePreventUserIdleDisplaySleep
+            : kIOPMAssertionTypePreventUserIdleSystemSleep) as CFString,
+          UInt32(kIOPMAssertionLevelOn),
+          "BentoPower • Keep Awake" as CFString, &token) == kIOReturnSuccess
       else { return false }
       id = token
     } else {

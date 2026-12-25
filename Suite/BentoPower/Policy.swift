@@ -49,7 +49,7 @@ enum Profile: String, CaseIterable {
         "Let the display sleep when idle. Recharge when convenient. There’s no need to run the battery flat."
     case .travel:
       return
-        "Allow a full charge before departure. Use Low Power Mode if available. No keep-awake request is held."
+        "Allow a full charge before departure. Use Low Power Mode if available. End any unneeded Keep Awake session."
     }
   }
   var allowsHold: Bool { self == .server || self == .headless || self == .desk }
