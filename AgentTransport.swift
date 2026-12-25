@@ -3,7 +3,9 @@ import Foundation
 
 typealias Object = [String: Any]
 enum Channel {
-  #if BENTOBAR
+  #if BENTOPOWER
+    static let appName = "BentoPower"
+  #elseif BENTOBAR
     static let appName = "BentoBar"
   #elseif BENTOCLIP
     static let appName = "BentoClip"
@@ -90,7 +92,11 @@ enum Channel {
   @main struct Bridge {
     #if SUITE_AGENT
     static let tools = utilityTools.map(\.schema)
+    #if BENTOPOWER
+    static let version = "0.1.0"
+    #else
     static let version = "2.0.0"
+    #endif
     #else
     static let version = "2.0.0"
     static func tool(

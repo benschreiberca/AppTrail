@@ -8,6 +8,7 @@ enum SuiteStyle {
   static let statusHeight: CGFloat = 28
   static let minimumWindow = CGSize(width: 860, height: 570)
 }
+@available(macOS 13, *)
 struct SuiteSymbol: View {
   let icon: String
   let tint: Color

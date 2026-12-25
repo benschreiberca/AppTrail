@@ -77,6 +77,7 @@ func suiteIcon(_ app: String) {
     "Bento": (0x3177b5, 0x10294d, 0x71ffe4),
     "BentoSnap": (0x7076ed, 0x302477, 0xb3eaff),
     "BentoClip": (0x129c99, 0x074c60, 0xb5fff0),
+    "BentoPower": (0x20b398, 0x053e50, 0x8dffcf),
     "BentoBar": (0xe69247, 0x953347, 0xffdda2),
   ]
   guard let (top, bottom, accent) = palette[app] else { fatalError("Unknown icon") }
@@ -106,6 +107,11 @@ func suiteIcon(_ app: String) {
     tile(572, 448, 224, 345, 60, 0xadaaff)
     tile(229, 230, 312, 186, 57, accent)
     tile(572, 230, 224, 186, 57, 0xffbb83)
+  case "BentoPower":
+    tile(205, 337, 570, 350, 76, 0xffffff)
+    tile(788, 454, 38, 116, 18, accent)
+    tile(250, 382, 480, 260, 39, 0x09575c)
+    for x in [276, 394, 512] { tile(CGFloat(x), 410, 93, 204, 19, accent) }
   case "BentoSnap":
     tile(231, 281, 562, 462, 69, 0xffffff)
     tile(269, 319, 210, 315, 29, 0x4447a1)

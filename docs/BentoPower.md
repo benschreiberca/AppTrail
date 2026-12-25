@@ -1,0 +1,75 @@
+# BentoPower · Battery health by use case
+
+December 25, 2026 · Standalone preview 0.1.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
+
+## What works in this preview
+
+Build with `./build-power.sh` using Xcode with both Intel and Apple silicon Swift libraries. Run `./test-power.sh` to verify the build. Open `.build/power/BentoPower.app` on macOS 12 or later. The universal app uses a local ad hoc signature. It has no Developer ID or notarization.
+
+Choose Home server, Headless Mac, At my desk, Everyday or Travel. Each choice changes guidance and available controls. Changing profiles releases BentoPower’s active idle sleep request. The optional keep-awake switch is session-only and requires external power. The app samples power every 15 seconds while running and refreshes battery health about every 30 minutes or on manual refresh. It records up to 24 hours of local charge samples at approximately five-minute intervals, with extra samples on power transitions. Clear removes the saved graph. System thermal state is separate from battery temperature. Capacity estimates appear only where comparable values are available.
+
+macOS retains control over charging and lid sleep. On the Early 2015 13-inch Retina MacBook Pro (MacBookPro12,1), [Apple lists Monterey as the last compatible system](https://support.apple.com/en-us/108052). That model lacks Apple’s newer fixed charge limit. Check Optimized Battery Charging in Battery preferences if offered. Do not assume a 70% cap, lid override or unattended recovery.
+
+The [Linux companion](../Linux/README.md) runs directly on the Linux host. It can set and restore driver-supported charge thresholds, and separately install or remove an AC lid rule on systemd. It does not set a shutdown policy, force discharging or guarantee automatic restart. It is tested against fixtures only.
+
+The footer exposes two read-only, session-only MCP tools, `bentopower_status` and `bentopower_profiles`. Use the executable path shown in the setup sheet. Same-user processes can call the tools during an enabled session. No readings are sent to a remote server by the app.
+
+## Design goals and remaining hardware checks
+
+The following describes the broader design. Time near full, a separate battery-temperature readout on macOS, managed outage shutdown and automatic boot recovery are outside this preview.
+
+## First screen
+
+Ask **How do you use this laptop?** Show the device and operating system above the choice. Keep the measured charge, reported maximum capacity, condition, cycle count, power source and thermal state visible as separate readings. Label each reading with its source and freshness. If a reading is missing, show “Unavailable”. Never turn a missing value into a green status. Distinguish battery temperature from system thermal pressure and room temperature.
+
+Show the active charging policy independently of the suggested range. A charge graph should mark AC periods, time spent near full, and interruptions to external power. Start the graph empty. Use bounded local history with a clear control to delete it. An Intel laptop and an Apple silicon laptop must have distinct data, settings and permission states.
+
+## Profile choices
+
+| How the laptop is used | Proposed behavior | What must be verified |
+| --- | --- | --- |
+| Home server running Linux | Keep services awake on AC with the lid closed. Prefer a supported charging ceiling and reserve for outages. | Linux driver features, actual lid handler, cooling under load, shutdown on low power, boot and remote access after outage. |
+| Headless Mac | Allow display sleep and optionally hold off idle sleep on AC. Release the hold on battery, quit or serious thermal pressure. | A macOS idle assertion cannot promise lid-closed operation. Use a ventilated, open-lid setup when closed-display operation is unavailable. |
+| Desk with external display | Prefer Apple charging optimization or a supported charge limit. Keep normal display sleep. | Verify actual power, display, keyboard and pointing device setup before relying on closed-display mode. |
+| Travel | Release temporary awake requests and offer a full charge before departure. | Show how to return to the previous policy. Preserve normal battery sleep protections. |
+
+## Charging policy
+
+For a plugged-in server, avoid routine forced discharge. If both thresholds are available, offer **resume below 60% and stop at 70%** as an adjustable example, with a higher reserve for outages. These values are a proposed preference, not a universal optimum. The adapter can continue powering the computer. A pack above the ceiling may remain above it until charge falls naturally.
+
+Check capabilities before offering controls. If only a stop threshold exists, offer only the ceiling. If neither exists, show monitoring and guidance. Read back the values actually accepted by the driver after every change and after reboot. Preserve the original configuration for rollback. Do not write undocumented firmware keys, defeat thermal protections, or automate mains disconnection.
+
+## Platform choices
+
+- **Monterey.** The existing suite requires macOS 14. An Intel Monterey build needs a separately deployable macOS 12 target. Apple’s optimized charging can defer the last part of charging. Apple’s user-set charge limit requires a newer Apple silicon Mac. The UI should show which controls belong to macOS.
+- **Linux on the laptop.** The code controlling the battery and lid must run on Linux. Inspect the internal battery’s power-supply attributes, including optional start and end thresholds. Confirm which service handles the lid. On systemd, docked behavior can override the external-power rule and a desktop may handle the event itself. Lid closure, idle timeout and an AC outage with the lid already closed are three separate tests.
+- **Linux in a VM on macOS.** The Mac host owns power and sleep. A guest setting cannot reliably prevent host sleep.
+
+## Server recovery proposal
+
+Assume no graphical session on a Linux server. Provide an on-host terminal review and explicit apply and restore commands that can run over an existing administrative connection. Keep a read-only summary available without granting write access. A login session should never be required for an applied server policy to keep working.
+
+Treat the battery as short-term backup during an outage. Recommend keeping services reachable until a safe shutdown reserve, then shutting down cleanly. Preserve earlier OS protections. Before enabling automatic actions, confirm the reserve against observed runtime under load and the time needed to stop services. Mark restart after power returns unverified until the firmware and the normal boot sequence have been tested. Never promise automatic recovery from a fully powered-off machine.
+
+## Review before applying
+
+Show a per-setting summary with **Available**, **Needs permission**, **Managed by OS**, **Unverified** or **Unavailable**. Show **Active** only after verification. Explain whether a change expires on quit, persists until reboot or stays after reboot. Require local confirmation for persistent changes. Include **Restore Previous Settings**. A failed change should identify which controls succeeded and offer recovery.
+
+Use the [Bento design](Design.md) and an independent, session-only MCP switch. Start with status and profile previews. Do not expose power changes, permission grants or remote shutdown through agents. No network listener is required for local monitoring.
+
+## Target acceptance checks
+
+1. Identify the Intel MacBook model, host OS, available charger controls and battery condition. Keep all access read-only until the user applies a profile.
+2. Check measurements against the OS, including an absent battery, missing sensors and stale values. Simulate unsupported settings, partial writes and driver rounding.
+3. Test plugged-in idle and lid closure separately. Confirm actual network reachability and temperatures under a representative load. Keep a local recovery path while testing.
+4. Confirm behavior on power loss and restoration, including a lid already closed. Retain low-battery shutdown protection. Verify no unwanted hold survives quitting or disabling a profile.
+5. Verify restoration, reboots and agent-off behavior before recommending unattended use.
+
+## Technical references
+
+- [Apple on Intel battery health management](https://support.apple.com/en-us/102588)
+- [Apple on optimized charging and limits](https://support.apple.com/en-us/102338)
+- [Apple on charge cycles](https://www.apple.com/batteries/why-lithium-ion/) and [heat](https://www.apple.com/batteries/maximizing-performance/)
+- [Apple on idle sleep and lid closure](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridlesystemsleep)
+- [Linux power supply attributes](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power)
+- [systemd lid handling](https://www.freedesktop.org/software/systemd/man/257/logind.conf.html)
