@@ -2,7 +2,34 @@ import AppKit
 import Combine
 import SwiftUI
 
+enum PowerPage: String, CaseIterable {
+  case plan = "Power plan"
+  case health = "Battery health"
+  case history = "Charge history"
+  case linux = "Linux server"
+  case agents = "Agent access"
+  var icon: String {
+    switch self {
+    case .plan: return "sparkles"
+    case .health: return "heart"
+    case .history: return "chart.xyaxis.line"
+    case .linux: return "terminal"
+    case .agents: return "lock.shield"
+    }
+  }
+  var subtitle: String {
+    switch self {
+    case .plan: return ""
+    case .health: return "Live readings and battery condition reported by this Mac."
+    case .history: return "See when your Mac used the adapter or ran on battery."
+    case .linux: return "For a laptop running Linux directly, including a Tailscale host."
+    case .agents: return "Choose when a local client can read your power status."
+    }
+  }
+}
+
 @MainActor final class PowerModel: ObservableObject {
+  @Published var page: PowerPage = .plan
   @Published var reading = Reading()
   @Published var history = History()
   @Published var profile: Profile = .everyday
@@ -76,7 +103,12 @@ import SwiftUI
     if name == "bentopower_profiles" {
       return [
         "profiles": Profile.allCases.map {
-          ["profile": $0.rawValue, "guide": $0.guidance, "charging": reading.advice($0)]
+          [
+            "profile": $0.rawValue, "guide": $0.guidance, "charging": reading.advice($0),
+            "recommendations": reading.plan($0).steps.map {
+              ["setting": $0.title, "reason": $0.reason]
+            },
+          ] as Object
         }
       ]
     }
@@ -103,71 +135,67 @@ struct Dashboard: View {
   private var r: Reading { model.reading }
   private var mint: Color { Color(nsColor: .systemTeal) }
   private var profile: Profile { model.profile }
+  @Environment(\.colorScheme) private var scheme
+  private var accent: Color {
+    scheme == .dark
+      ? Color(red: 0.36, green: 0.87, blue: 0.77) : Color(red: 0, green: 0.42, blue: 0.36)
+  }
+  private var page: PowerPage { model.page }
+  private var cardColor: Color { scheme == .dark ? Color(white: 0.16) : .white }
+  private var laptop: String {
+    switch r.model {
+    case "MacBookPro12,1": return "13″ MacBook Pro · Early 2015"
+    case "Mac16,12": return "13″ MacBook Air"
+    default: return r.model
+    }
+  }
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 0) {
-        VStack(alignment: .leading, spacing: 6) {
-          HStack(spacing: 8) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 42, height: 42)
-            Text("BentoPower").font(.system(size: 19, weight: .bold, design: .rounded))
-          }.padding(.bottom, 23)
-          Text("HOW YOU USE THIS MAC").font(.system(size: 10, weight: .semibold)).foregroundColor(
-            .secondary
-          ).padding(.leading, 10).padding(.bottom, 5)
-          ForEach(Profile.allCases, id: \.self) { p in
-            Button {
-              model.select(p)
-            } label: {
-              HStack(spacing: 11) {
-                Image(systemName: p.icon).frame(width: 22).font(.system(size: 16))
-                VStack(alignment: .leading, spacing: 3) {
-                  Text(p.rawValue).font(.headline)
-                  Text(p.detail).font(.caption).opacity(0.83)
-                }
-                Spacer()
-              }.padding(11).contentShape(Rectangle())
-                .foregroundColor(profile == p ? .white : .primary)
-                .background(
-                  RoundedRectangle(cornerRadius: 10).fill(
-                    profile == p ? Color(red: 0.04, green: 0.44, blue: 0.42) : .clear))
-            }.buttonStyle(.plain).accessibilityAddTraits(profile == p ? .isSelected : [])
-          }
-          Spacer()
-          Button("Linux server guide…") {
-            if let url = Bundle.main.url(forResource: "Linux", withExtension: nil) {
-              NSWorkspace.shared.open(url)
-            }
-          }.buttonStyle(.link).padding(.leading, 10)
-          Text("Profiles update guidance. Power controls are opt-in.").font(.caption)
-            .foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true).padding(10)
-        }.padding(16).frame(width: 228).background(.regularMaterial)
+        sidebar
         Divider()
         ScrollView {
-          VStack(alignment: .leading, spacing: 16) {
-            HStack {
+          VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .center) {
               VStack(alignment: .leading, spacing: 4) {
-                Text(profile.rawValue).font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(page == .plan ? "How do you use this Mac?" : page.rawValue).font(
+                  .system(size: 25, weight: .bold, design: .rounded))
                 Text(
-                  (r.model == "MacBookPro12,1" ? "13″ MacBook Pro · Early 2015" : r.model)
-                    + "   ·   macOS "
-                    + ProcessInfo.processInfo.operatingSystemVersionString.components(
-                      separatedBy: " ("
-                    ).first!.replacingOccurrences(of: "Version ", with: "")
-                ).font(.callout).foregroundColor(.secondary)
+                  page == .plan
+                    ? "Choose what fits your day to see the settings we recommend." : page.subtitle
+                ).font(.system(size: 13)).foregroundColor(.secondary).fixedSize(
+                  horizontal: false, vertical: true)
               }
-              Spacer()
+              Spacer(minLength: 8)
               if model.loading { ProgressView().controlSize(.small) }
               Button {
-                model.refresh(force: true)
+                model.page = .health
               } label: {
-                Image(systemName: "arrow.clockwise")
-              }.help("Refresh readings").accessibilityLabel("Refresh readings")
+                HStack(spacing: 6) {
+                  Image(systemName: r.ac == true ? "bolt.fill" : "battery.50").foregroundColor(
+                    accent)
+                  Text(r.charge.map { "\($0)%" } ?? "—").fontWeight(.semibold)
+                  Text(r.ac == true ? "Plugged in" : r.ac == false ? "On battery" : "Unknown")
+                    .foregroundColor(.secondary)
+                }.font(.system(size: 12)).padding(.horizontal, 11).padding(.vertical, 7).background(
+                  Capsule().fill(accent.opacity(0.08)))
+              }.buttonStyle(.plain).help("View battery health")
             }
-            metrics
-            controls
-            graph
-          }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
-        }
+            switch page {
+            case .plan: planPage
+            case .health: healthPage
+            case .history:
+              graph
+              note(
+                "clock", "How to read this chart",
+                "Each point is a local reading taken about every five minutes while BentoPower is open. Gaps mean there were no readings. The last 24 hours stay on this Mac."
+              )
+            case .linux: linuxPage
+            case .agents: agentPage
+            }
+          }.frame(maxWidth: 960, alignment: .leading).padding(26).frame(maxWidth: .infinity)
+        }.id(page).background(
+          scheme == .dark ? Color(white: 0.115) : Color(red: 0.971, green: 0.976, blue: 0.981))
       }
       Divider()
       SuiteAgentFooter(agent: agent) {
@@ -243,35 +271,244 @@ struct Dashboard: View {
       }
     }.padding(18).modifier(SuiteSurface())
   }
-  private var controls: some View {
-    VStack(alignment: .leading, spacing: 11) {
-      HStack {
-        Label(
-          r.heatRisk || r.needsService ? "Check this Mac" : "Charging plan",
-          systemImage: "bolt.shield"
-        ).font(.headline)
-        Spacer()
-        Text("Managed by macOS").font(.caption).foregroundColor(.secondary)
-        Button("Battery settings…") {
-          NSWorkspace.shared.open(
-            URL(string: "x-apple.systempreferences:com.apple.preference.battery")!)
+  private var sidebar: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 7) {
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 39, height: 39)
+        Text("BentoPower").font(.system(size: 18, weight: .bold, design: .rounded))
+      }.padding(.bottom, 22).padding(.leading, 3)
+      ForEach(PowerPage.allCases, id: \.self) { item in
+        if item == .linux { Divider().padding(.horizontal, 10).padding(.vertical, 12) }
+        Button {
+          model.page = item
+        } label: {
+          HStack(spacing: 10) {
+            Image(systemName: item.icon).font(.system(size: 15, weight: .medium)).frame(width: 20)
+            Text(item.rawValue).font(.system(size: 14, weight: item == page ? .semibold : .regular))
+            Spacer()
+          }.padding(.horizontal, 12).frame(height: 37)
+            .foregroundColor(item == page ? accent : .primary)
+            .background(
+              RoundedRectangle(cornerRadius: 8).fill(item == page ? accent.opacity(0.12) : .clear)
+            )
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(item == page ? .isSelected : [])
+      }
+      Spacer()
+    }.padding(.horizontal, 12).padding(.top, 21).frame(width: 196).background(.regularMaterial)
+  }
+  private var planPage: some View {
+    let plan = r.plan(profile)
+    return VStack(alignment: .leading, spacing: 20) {
+      HStack(spacing: 10) {
+        ForEach(Profile.allCases, id: \.self) { choice in
+          let chosen = choice == profile
+          Button {
+            model.select(choice)
+          } label: {
+            VStack(spacing: 4) {
+              ProfileArt(profile: choice)
+              Text(choice.rawValue).font(.system(size: 13, weight: .semibold)).minimumScaleFactor(
+                0.85
+              ).lineLimit(1)
+              Text(choice.detail).font(.system(size: 11)).foregroundColor(.secondary)
+                .minimumScaleFactor(0.85).lineLimit(1)
+            }.padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: 121)
+              .background(
+                RoundedRectangle(cornerRadius: 13).fill(chosen ? accent.opacity(0.07) : cardColor)
+              )
+              .overlay(
+                RoundedRectangle(cornerRadius: 13).stroke(
+                  chosen ? accent : .secondary.opacity(0.2), lineWidth: chosen ? 1.8 : 1)
+              )
+              .overlay(alignment: .topTrailing) {
+                if chosen {
+                  Image(systemName: "checkmark.circle.fill").foregroundColor(accent).font(
+                    .system(size: 15)
+                  ).padding(7)
+                }
+              }
+              .contentShape(Rectangle())
+          }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
         }
       }
-      Text(r.advice(profile)).fixedSize(horizontal: false, vertical: true)
-      Text(profile.guidance).foregroundColor(.secondary).fixedSize(
-        horizontal: false, vertical: true)
-      if profile.allowsHold {
-        Divider()
-        Toggle(
-          "Prevent idle sleep on AC for this session",
-          isOn: Binding(get: { model.awake }, set: { model.setAwake($0) })
-        ).toggleStyle(.switch).disabled(!model.awake && !r.canHold(profile))
+      if let percent = model.history.deskSuggestion(at: model.updated), profile == .everyday,
+        plan.warning == nil
+      {
+        HStack {
+          Image(systemName: "lightbulb").foregroundColor(accent)
+          Text("Your Mac was plugged in \(percent)% of the time we measured. Try the desk plan.")
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer()
+          Button("See desk plan") { model.select(.desk) }.buttonStyle(.link)
+        }.font(.callout)
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 6) {
+          Label(
+            plan.warning == nil ? profile.recommendationTitle : "Battery alert",
+            systemImage: plan.warning == nil ? "sparkles" : "exclamationmark.triangle.fill"
+          )
+          .font(.system(size: 13, weight: .semibold)).foregroundColor(
+            plan.warning == nil ? accent : .orange)
+          Text(plan.goal).font(.system(size: 19, weight: .semibold, design: .rounded)).fixedSize(
+            horizontal: false, vertical: true)
+        }.padding(.horizontal, 20).padding(.vertical, 17).frame(
+          maxWidth: .infinity, alignment: .leading
+        )
+        .background((plan.warning == nil ? accent : Color.orange).opacity(0.065))
+        ForEach(plan.steps.indices, id: \.self) { index in
+          if index > 0 { Divider().padding(.leading, 66).padding(.trailing, 20) }
+          stepRow(plan.steps[index])
+        }
+      }.background(cardColor).clipShape(RoundedRectangle(cornerRadius: 15))
+        .overlay(
+          RoundedRectangle(cornerRadius: 15).stroke(Color.secondary.opacity(0.20), lineWidth: 1))
+      if let error = model.error { Text(error).foregroundColor(.orange) }
+      if profile == .desk && plan.warning == nil {
+        HStack {
+          Label("Running a long task at your desk?", systemImage: "clock")
+          Spacer()
+          holdButton
+        }.font(.callout)
+      }
+      if model.awake || profile.allowsHold && plan.warning == nil {
         Text(
-          "Closing the lid can still put this Mac to sleep. Ends on unplug, thermal warning, profile change or quit."
+          "Keep Awake stops if you unplug, switch profiles, quit or the Mac gets too hot. Lid sleep still applies."
         ).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
       }
-      if let error = model.error { Text(error).foregroundColor(.orange) }
-    }.padding(16).modifier(SuiteSurface())
+      Button {
+        model.page = .health
+      } label: {
+        HStack(spacing: 9) {
+          Image(systemName: "heart").foregroundColor(accent)
+          Text("Battery health").fontWeight(.medium)
+          Text(r.condition ?? "Unavailable")
+          if let health = r.health {
+            Text("·")
+            Text("\(health)% \(r.estimated ? "estimated capacity" : "maximum capacity")")
+          }
+          if let cycles = r.cycles {
+            Text("·")
+            Text("\(cycles) cycles")
+          }
+          Spacer()
+          Image(systemName: "chevron.right")
+        }.foregroundColor(.primary.opacity(0.75)).font(.system(size: 12)).contentShape(Rectangle())
+      }.buttonStyle(.plain).help("View battery health")
+    }
+  }
+  private func stepRow(_ step: PlanStep) -> some View {
+    HStack(alignment: .center, spacing: 13) {
+      Image(systemName: step.symbol).font(.system(size: 16, weight: .medium)).foregroundColor(
+        accent
+      ).frame(width: 34, height: 34).background(
+        RoundedRectangle(cornerRadius: 9).fill(accent.opacity(0.09)))
+      VStack(alignment: .leading, spacing: 4) {
+        Text(step.title).font(.system(size: 14, weight: .semibold))
+        Text(step.reason).font(.system(size: 13)).foregroundColor(.primary.opacity(0.72)).fixedSize(
+          horizontal: false, vertical: true
+        ).lineSpacing(1)
+      }
+      Spacer(minLength: 3)
+      switch step.action {
+      case .settings:
+        Button {
+          openSettings()
+        } label: {
+          Label("Battery settings", systemImage: "arrow.up.forward.square")
+        }.help("Review charging in macOS Battery settings")
+      case .hold: holdButton
+      case .guide: Button("Linux guide") { model.page = .linux }.buttonStyle(.link)
+      case .health: Button("Check health") { model.page = .health }
+      case .none: EmptyView()
+      }
+    }.padding(.horizontal, 19).padding(.vertical, 16)
+  }
+  private var holdButton: some View {
+    Group {
+      if model.awake {
+        Button("End Keep Awake") { model.setAwake(false) }
+      } else if r.canHold(profile) {
+        Button("Keep Awake") { model.setAwake(true) }.buttonStyle(.borderedProminent).tint(
+          Color(red: 0, green: 0.43, blue: 0.37))
+      } else {
+        Text(r.ac == false ? "Plug in to use" : "Unavailable").font(.caption).foregroundColor(
+          .secondary)
+      }
+    }
+  }
+  private func openSettings() {
+    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.battery")!)
+  }
+  private func note(_ icon: String, _ title: String, _ detail: String) -> some View {
+    HStack(alignment: .top, spacing: 14) {
+      Image(systemName: icon).foregroundColor(accent).font(.system(size: 18)).frame(width: 25)
+      VStack(alignment: .leading, spacing: 6) {
+        Text(title).font(.headline)
+        Text(detail).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+          .lineSpacing(2)
+      }
+      Spacer(minLength: 0)
+    }.padding(18).modifier(SuiteSurface())
+  }
+  private var healthPage: some View {
+    VStack(alignment: .leading, spacing: 15) {
+      HStack {
+        Text(laptop).font(.headline)
+        Spacer()
+        Button("Refresh") { model.refresh(force: true) }.disabled(model.loading)
+      }
+      metrics
+      note(
+        "heart", "Charge and capacity",
+        "Charge shows how much power is available now. Maximum capacity compares a full charge today with the battery when new. Cycles count cumulative use equivalent to a full charge."
+      )
+      note(
+        "thermometer", "System thermal pressure",
+        r.heatRisk || r.needsService
+          ? r.advice(profile)
+          : "This describes heat across the Mac. It is not a battery temperature reading. Leave vents clear during long tasks."
+      )
+      Button("Open Battery settings…") { openSettings() }
+    }
+  }
+  private var linuxPage: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      note(
+        "terminal", "Check the laptop first",
+        "Copy the Linux folder to your server. Run python3 bentopower.py there to see which charging limits the driver reports. You can do this over an existing Tailscale SSH connection."
+      )
+      note(
+        "battery.75", "Keep a reserve for outages",
+        "If both controls are supported, the server profile suggests resuming below 60% and stopping at 70%. The adapter powers the laptop between those levels. There’s no forced discharge."
+      )
+      note(
+        "laptopcomputer", "Test lid behavior separately",
+        "The optional Linux lid rule applies on external power. Test cooling, network access and safe low-battery shutdown before leaving the laptop unattended."
+      )
+      Button("Show Linux files in Finder…") {
+        if let url = Bundle.main.url(forResource: "Linux", withExtension: nil) {
+          NSWorkspace.shared.open(url)
+        }
+      }
+      Text("This Mac does not control the Linux host remotely.").font(.caption).foregroundColor(
+        .secondary)
+    }
+  }
+  private var agentPage: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      note(
+        "lock.shield", agent.enabled ? "MCP is on for this session" : "MCP is off",
+        "Local clients can read battery status and recommendations when enabled. They can’t change power settings or read history. Any process running as your Mac user can use the enabled connection."
+      )
+      ForEach(utilityTools, id: \.name) { tool in note("doc.text", tool.name, tool.description) }
+      if agent.enabled {
+        Button("Turn off access") { agent.stop() }
+      } else {
+        Button("Set up MCP…") { agent.setup = true }
+      }
+    }
   }
   private var graph: some View {
     VStack(alignment: .leading, spacing: 9) {
@@ -310,7 +547,7 @@ struct Dashboard: View {
             with: .color(color))
           previous = (pt, v.time)
         }
-      }.frame(height: 52).padding(.horizontal, 3).padding(.vertical, 4)
+      }.frame(height: 178).padding(.horizontal, 3).padding(.vertical, 4)
       HStack {
         Text("24h ago")
         Spacer()
@@ -332,7 +569,7 @@ struct Dashboard: View {
     @StateObject var agent = SuiteAgent()
     var body: some Scene {
       WindowGroup("BentoPower") {
-        Dashboard(model: model, agent: agent).frame(idealWidth: 945, idealHeight: 735)
+        Dashboard(model: model, agent: agent).frame(idealWidth: 1000, idealHeight: 710)
       }.commands { CommandGroup(replacing: .newItem) {} }
     }
   }

@@ -11,7 +11,19 @@ import Foundation
     precondition(r.canHold(.server) && r.canHold(.headless))
     precondition(!r.canHold(.travel) && !r.canHold(.everyday))
     precondition(r.advice(.desk).contains("limit") || r.advice(.desk).contains("Charging"))
+    for profile in Profile.allCases {
+      let plan = r.plan(profile)
+      precondition(plan.steps.count == 3 && plan.steps.allSatisfy { !$0.reason.isEmpty })
+      precondition(!plan.steps[0].title.contains("80%"))
+      precondition(
+        plan.steps.contains { $0.action == .hold } == (profile == .headless || profile == .server))
+    }
+    r.supportsLimit = true
+    precondition(r.plan(.server).steps[0].title.contains("80%"))
+    precondition(!r.plan(.travel).steps[0].title.contains("80%"))
     r.thermal = "Serious"
+    precondition(r.plan(.server).warning != nil)
+    precondition(!r.plan(.server).steps.contains { $0.action == .hold })
     precondition(!r.canHold(.server))
     r.thermal = "Nominal"
     r.ac = false
@@ -28,6 +40,17 @@ import Foundation
     precondition(h.values.count == 1)
     h.add(82, true, now.addingTimeInterval(330))
     precondition(h.values.count == 2)
+    var pattern = History()
+    for n in 0...23 { pattern.add(90, true, now.addingTimeInterval(Double(n - 24) * 300)) }
+    precondition(pattern.deskSuggestion(at: now) == nil)
+    pattern.add(90, true, now)
+    precondition(pattern.deskSuggestion(at: now) == 100)
+    precondition(pattern.deskSuggestion(at: now.addingTimeInterval(87000)) == nil)
+    var sparse = History()
+    sparse.add(90, true, now.addingTimeInterval(-20000))
+    sparse.add(90, true, now)
+    precondition(sparse.deskSuggestion(at: now) == nil)
+    print("PASS profile explanations, Mac capabilities, safety warnings and usage suggestions")
     print("PASS power profiles, AC loss, thermal protection, service, unit conversion and history")
   }
 }

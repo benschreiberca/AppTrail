@@ -1,12 +1,16 @@
 # BentoPower · Battery health by use case
 
-December 25, 2026 · Standalone preview 0.1.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
+December 25, 2026 · Standalone preview 0.2.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
 
 ## What works in this preview
 
 Build with `./build-power.sh` using Xcode with both Intel and Apple silicon Swift libraries. Run `./test-power.sh` to verify the build. Open `.build/power/BentoPower.app` on macOS 12 or later. The universal app uses a local ad hoc signature. It has no Developer ID or notarization.
 
-Choose Home server, Headless Mac, At my desk, Everyday or Travel. Each choice changes guidance and available controls. Changing profiles releases BentoPower’s active idle sleep request. The optional keep-awake switch is session-only and requires external power. The app samples power every 15 seconds while running and refreshes battery health about every 30 minutes or on manual refresh. It records up to 24 hours of local charge samples at approximately five-minute intervals, with extra samples on power transitions. Clear removes the saved graph. System thermal state is separate from battery temperature. Capacity estimates appear only where comparable values are available.
+Open **Power plan** and pick Home server, Headless Mac, At my desk, Everyday or Travel. Each plan gives three recommendations with a reason and the relevant action where available. **Battery settings** opens macOS controls. **Keep Awake** temporarily prevents idle sleep while on external power. Switching profiles releases that request. A service warning, serious thermal pressure or a missing battery reading takes priority over normal advice.
+
+From Everyday, BentoPower suggests At my desk when at least 90% of two or more hours of observed use was on external power in the past day. The suggestion excludes gaps longer than 11 minutes and never changes your profile for you. The sidebar opens Power plan, Battery health, Charge history, Linux server and Agent access. Click the charge indicator or the health summary to see detailed readings.
+
+The app samples power every 15 seconds while running and refreshes battery health about every 30 minutes or on manual refresh. It records up to 24 hours of local charge samples at approximately five-minute intervals, with extra samples on power transitions. Clear removes the saved graph. System thermal state is separate from battery temperature. Capacity estimates appear only where comparable values are available.
 
 macOS retains control over charging and lid sleep. On the Early 2015 13-inch Retina MacBook Pro (MacBookPro12,1), [Apple lists Monterey as the last compatible system](https://support.apple.com/en-us/108052). That model lacks Apple’s newer fixed charge limit. Check Optimized Battery Charging in Battery preferences if offered. Do not assume a 70% cap, lid override or unattended recovery.
 

@@ -6,6 +6,15 @@ enum Profile: String, CaseIterable {
   case desk = "At my desk"
   case everyday = "Everyday"
   case travel = "Travel"
+  var recommendationTitle: String {
+    switch self {
+    case .server: return "Recommended for a home server"
+    case .headless: return "Recommended for remote access"
+    case .desk: return "Recommended for desk use"
+    case .everyday: return "Recommended for everyday use"
+    case .travel: return "Recommended for travel"
+    }
+  }
   var icon: String {
     switch self {
     case .server: return "server.rack"
@@ -114,5 +123,142 @@ struct History: Codable {
     if let last = values.last, now.timeIntervalSince(last.time) < 300 && last.ac == ac { return }
     values.append(.init(time: now, percent: percent, ac: ac))
     if values.count > 576 { values.removeFirst(values.count - 576) }
+  }
+}
+
+struct PlanStep {
+  enum Action { case settings, hold, guide, health, none }
+  let symbol: String
+  let title: String
+  let reason: String
+  var action: Action = .none
+  init(_ symbol: String, _ title: String, _ reason: String, _ action: Action = .none) {
+    self.symbol = symbol
+    self.title = title
+    self.reason = reason
+    self.action = action
+  }
+}
+struct PowerPlan {
+  let goal: String
+  let steps: [PlanStep]
+  var warning: String? = nil
+}
+extension Reading {
+  func plan(_ profile: Profile) -> PowerPlan {
+    if heatRisk || needsService || charge == nil {
+      let issue =
+        heatRisk
+        ? "Let this Mac cool down"
+        : needsService ? "Check the battery before continuing" : "Check the power source"
+      let why =
+        heatRisk
+        ? "High thermal pressure can shorten battery life. Reduce the workload and leave the vents clear."
+        : needsService
+          ? "macOS reports a battery issue. Arrange service before leaving this Mac unattended."
+          : "There’s no current battery reading. Recommendations will return when it’s available."
+      return PowerPlan(
+        goal: issue, steps: [PlanStep("exclamationmark.triangle", "What to do next", why, .health)],
+        warning: why)
+    }
+    let optimized = PlanStep(
+      "battery.100", "Use Optimized Battery Charging",
+      "If available, macOS learns when you unplug and can delay charging past 80% to reduce wear.",
+      .settings)
+    let ceiling =
+      supportsLimit
+      ? PlanStep(
+        "battery.100", "Set a charge limit of 80%",
+        "Long stretches at full charge can age the battery faster. A lower ceiling helps when you rarely unplug.",
+        .settings)
+      : PlanStep(
+        "battery.100", "Check Optimized Battery Charging",
+        "If offered, it can delay the last part of charging while plugged in. This Mac has no fixed charge limit in macOS.",
+        .settings)
+    let screen = PlanStep(
+      "display", "Let the display sleep",
+      "Turning off an unused display saves energy without interrupting tasks running on your Mac.")
+    let live = PlanStep(
+      "moon.zzz", "Stay awake while plugged in",
+      "Prevent idle sleep so remote connections stay available even when the screen goes dark.",
+      .hold)
+    switch profile {
+    case .server:
+      return PowerPlan(
+        goal: "Keep services online with less battery wear",
+        steps: [
+          ceiling, live,
+          PlanStep(
+            "laptopcomputer", "Leave the lid open without a display",
+            "Closing the lid can put macOS to sleep. Linux has a separate lid policy for a plugged-in server.",
+            .guide),
+        ])
+    case .headless:
+      return PowerPlan(
+        goal: "Stay reachable without running a display",
+        steps: [
+          ceiling, live,
+          PlanStep(
+            "network", "Keep the lid open and test remote access",
+            "A closed lid can suspend a Mac without a monitor. Check you can reconnect after it sits idle."
+          ),
+        ])
+    case .desk:
+      return PowerPlan(
+        goal: "Protect the battery during long days at your desk",
+        steps: [
+          ceiling, screen,
+          PlanStep(
+            "laptopcomputer", "Use an external display before closing the lid",
+            "Connect power, a display, a keyboard and a mouse so you can keep working with the lid closed."
+          ),
+        ])
+    case .everyday:
+      return PowerPlan(
+        goal: "Balance battery health and time away from an outlet",
+        steps: [
+          optimized,
+          PlanStep(
+            "moon.zzz", "Allow idle sleep",
+            "Letting your Mac sleep between tasks saves power and keeps it cooler."),
+          PlanStep(
+            "bolt", "Top up when it’s convenient",
+            "Partial charges are fine. Running the battery down on purpose adds unnecessary cycles."
+          ),
+        ])
+    case .travel:
+      return PowerPlan(
+        goal: "Make one charge last longer on the road",
+        steps: [
+          PlanStep(
+            "battery.100", "Charge to 100% before you leave",
+            "Choose Charge to Full Now if charging is on hold. The extra capacity gives you more time off power.",
+            .settings),
+          PlanStep(
+            "leaf", "Use Low Power Mode if available",
+            "Reducing background energy use can extend runtime when outlets are scarce."),
+          PlanStep(
+            "sun.min", "Dim the display and let it sleep",
+            "Reducing screen brightness saves energy throughout the trip."),
+        ])
+    }
+  }
+}
+
+extension History {
+  // Count observed intervals only. Gaps while asleep or closed are not evidence of AC use.
+  func deskSuggestion(at now: Date) -> Int? {
+    var covered = 0.0
+    var plugged = 0.0
+    for (a, b) in zip(values, values.dropFirst()) {
+      let dt = b.time.timeIntervalSince(a.time)
+      guard dt > 0, dt <= 660, now.timeIntervalSince(a.time) <= 86400, b.time <= now else {
+        continue
+      }
+      covered += dt
+      if a.ac { plugged += dt }
+    }
+    guard covered >= 7200, plugged / covered >= 0.9 else { return nil }
+    return Int((100 * plugged / covered).rounded())
   }
 }
