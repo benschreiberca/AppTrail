@@ -1,6 +1,6 @@
 # BentoPower · Battery Management and Keep Awake
 
-December 25, 2026 · Standalone preview 0.3.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
+December 25, 2026 · Standalone preview 0.4.0. Separate from the macOS 14+ Bento 2.0.0 Homebrew package.
 
 ## What works in this preview
 
@@ -14,17 +14,20 @@ From Everyday, BentoPower suggests At my desk when at least 90% of two or more h
 
 ### Keep Awake (⌘2)
 
-Use the cup in the menu bar for a quick session on external power, to add 15 minutes or to stop. In the main window, choose one session or automatic rule at a time.
+Start with **what should end the session**. From the menu bar cup, choose **Until a download finishes…** or **Until an app quits…**. Quick timers, extension by 15 minutes and Stop are available there too. One session or automatic rule runs at a time.
 
-- **Duration**, **Until** and **Indefinite** keep the Mac awake for 1–1,440 minutes, until a date and time, or until stopped.
-- **App** ends when the selected running app quits. **Download** watches a partial download and ends when that file disappears. Cancellation, a rename or a move can also end the session.
-- **Automatic** follows external power, active charging, an external display, a running or frontmost app, a mounted drive or a daily time range. Overnight schedules work. A rule can resume while BentoPower is running. It cannot wake a sleeping Mac.
+- **Download finishes** is the default. Click **Choose download…**, select a file, check the named task (for example, “Until Project.zip finishes downloading”) and click **Keep Mac awake**. The picker lists visible .crdownload, .download and .part items in Downloads, newest first. Refresh the list or use **Browse…** for another folder. macOS may ask for Downloads access when you open the picker.
+- **App quits** lets you pick a running app or browse for one. Keep Awake ends when that app quits.
+- **Time’s up** accepts a duration of 1–1,440 minutes or a specific date and time. **I stop it** keeps the session going until you stop it or a safeguard intervenes.
+- **A rule says so** follows external power, active charging, an external display, a running or frontmost app, a mounted drive or a daily time range. Rules can resume while BentoPower is running. Overnight schedules work. They cannot wake a sleeping Mac.
+
+BentoPower checks download file names and metadata locally when requested. It does not inspect file contents or browser history. It watches the selected item for a rename or deletion, with a 15-second fallback check. If the same file appears under its expected final name, BentoPower reports completion. A cancellation, move, loss of access or different browser finalization method can also end the session without confirming success. Paused or abandoned downloads that leave a temporary file behind can keep the Mac awake until you stop the session. Downloads without a recognized temporary item are unsupported.
 
 The display can sleep by default. Turn on **Also keep the display on** for presentations. Unplugging ends a manual session by default and pauses an external-power-only rule. Optional battery use has a 25% default reserve, adjustable from 20% to 60%. A battery service warning, serious thermal pressure or missing power or thermal readings end a session.
 
 Closing the window leaves Keep Awake in the menu bar and turns off agent access. Quitting releases the request and clears the rule. Sessions prevent idle sleep only. They do not override closing the lid, an explicit Sleep command or screen locking. BentoPower does not simulate mouse input or change persistent macOS sleep settings.
 
-Developers can run `./test-power-session.sh` on external power to check short-lived system and display requests with macOS, including expiry, extension, automatic activation and release.
+Developers can run `./test-power-session.sh` on external power to check short-lived system and display requests with macOS, including expiry, extension, automatic activation and release. The test also creates temporary downloads to verify selection, completion, cancellation and filename privacy.
 
 ### Monitoring and platform limits
 

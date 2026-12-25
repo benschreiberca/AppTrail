@@ -63,6 +63,55 @@ import Foundation
     try checkOS("PreventUserIdleSystemSleep")
     model.stopSession()
     try checkOS(nil)
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: dir) }
+    let partial = dir.appendingPathComponent("Project.zip.crdownload")
+    let final = dir.appendingPathComponent("Project.zip")
+    let other = dir.appendingPathComponent("Other.part")
+    let safari = dir.appendingPathComponent("Movie.mp4.download", isDirectory: true)
+    try fm.createDirectory(at: safari, withIntermediateDirectories: false)
+    try Data([1]).write(to: partial)
+    try Data([2]).write(to: other)
+    try Data().write(to: dir.appendingPathComponent("ordinary.pdf"))
+    try fm.createSymbolicLink(
+      at: dir.appendingPathComponent("link.part"), withDestinationURL: other)
+    let found = try PartialDownload.list(in: dir)
+    precondition(Set(found.map { $0.name }) == ["Project.zip", "Other", "Movie.mp4"])
+    let download = AwakeConfig(mode: .download, file: partial)
+    model.startSession(download)
+    try checkOS("PreventUserIdleSystemSleep")
+    precondition(model.sessionStatus == "Until Project.zip finishes downloading")
+    precondition(
+      !String(describing: model.handle("bentopower_status", [:])).contains("Project.zip"))
+    try fm.removeItem(at: other)
+    model.refresh()
+    precondition(model.awake)
+    func waitForRelease() throws {
+      let end = Date().addingTimeInterval(3)
+      while model.session != nil && Date() < end {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+      }
+      precondition(!model.awake && model.session == nil)
+      try checkOS(nil)
+    }
+    try fm.moveItem(at: partial, to: final)
+    try waitForRelease()
+    precondition(model.sessionNote?.contains("Project.zip finished") == true)
+    try Data([3]).write(to: partial)
+    model.startSession(download)
+    try checkOS("PreventUserIdleSystemSleep")
+    try fm.removeItem(at: partial)
+    try waitForRelease()
+    precondition(model.sessionNote?.contains("couldn’t confirm") == true)
+    model.startSession(AwakeConfig(mode: .download, file: safari))
+    try checkOS("PreventUserIdleSystemSleep")
+    try fm.removeItem(at: safari)
+    try waitForRelease()
+    print(
+      "PASS download picker, named task, private status, unrelated changes, rename and cancellation"
+    )
     print(
       "PASS macOS verified system and display requests, timed release, extension, waiting, AC automation and final release"
     )

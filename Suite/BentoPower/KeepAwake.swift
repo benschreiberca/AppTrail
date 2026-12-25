@@ -21,7 +21,15 @@ struct KeepAwakePage: View {
           Label(model.awake ? "Session in progress" : "Automation enabled", systemImage: "clock")
             .font(.headline)
           Divider()
-          detail("Session", session.config.label)
+          if session.config.mode == .download {
+            detail(
+              "Download",
+              session.config.file?.deletingPathExtension().lastPathComponent ?? "Selected file")
+          } else if session.config.mode == .application {
+            detail("App", session.config.appName ?? "Selected app")
+          } else {
+            detail("Session", session.config.label)
+          }
           if let end = session.deadline {
             HStack {
               Text("Time remaining").foregroundColor(.secondary)
@@ -45,8 +53,11 @@ struct KeepAwakePage: View {
           if session.config.mode == .automatic && session.config.trigger == .drive {
             detail("Drive", session.config.driveName ?? "Selected volume")
           }
-          if let url = session.config.file, session.config.mode == .download {
-            detail("Watching", url.lastPathComponent)
+          if session.config.mode == .download {
+            Text(
+              "Cancelling or moving the download also ends this session. Pausing it may keep your Mac awake."
+            )
+            .font(.callout).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
           }
           if session.config.mode == .timer || session.config.mode == .until {
             Button("Extend by 15 minutes") { model.extendSession() }
@@ -54,10 +65,14 @@ struct KeepAwakePage: View {
         }.padding(19).modifier(SuiteSurface())
       } else {
         VStack(alignment: .leading, spacing: 15) {
-          Text("When should your Mac stay awake?").font(.system(size: 15, weight: .semibold))
-          Picker("Session type", selection: $model.draft.mode) {
-            ForEach(AwakeMode.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
-          }.labelsHidden().pickerStyle(.segmented).accessibilityLabel("Session type")
+          Text("What should end the session?").font(.system(size: 15, weight: .semibold))
+          HStack(spacing: 8) {
+            task(.download, "arrow.down.circle", "Download finishes")
+            task(.application, "macwindow", "App quits")
+            task(.timer, "clock", "Time’s up")
+            task(.unlimited, "hand.raised", "I stop it")
+            task(.automatic, "bolt.circle", "A rule says so")
+          }
           options
           Divider()
           setting(
@@ -81,7 +96,7 @@ struct KeepAwakePage: View {
             }
           }
         }.padding(18).modifier(SuiteSurface())
-        if let blocked = restrictions {
+        if !needsSelection, let blocked = restrictions {
           Label(blocked, systemImage: "info.circle").foregroundColor(.secondary)
         }
       }
@@ -95,6 +110,8 @@ struct KeepAwakePage: View {
           "Keep Awake prevents idle sleep. Closing the lid or choosing Sleep can still put your Mac to sleep. Sessions continue in the menu bar until they end or you quit."
         ).font(.callout).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
       }
+    }.sheet(isPresented: $model.pickingDownload) {
+      DownloadPicker(model: model)
     }.onChange(of: model.draft.mode) { mode in
       model.sessionNote = nil
       if mode == .until && draft.until <= Date() {
@@ -103,6 +120,36 @@ struct KeepAwakePage: View {
     }
   }
 
+  private func task(_ mode: AwakeMode, _ symbol: String, _ title: String) -> some View {
+    let selected = draft.mode == mode || (mode == .timer && draft.mode == .until)
+    return Button {
+      if !selected { model.draft.mode = mode }
+    } label: {
+      VStack(spacing: 8) {
+        Image(systemName: symbol).font(.system(size: 21, weight: .medium))
+          .foregroundColor(selected ? tint : .secondary).frame(height: 24)
+        Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+          .padding(.horizontal, 7)
+      }.padding(.vertical, 12).frame(maxWidth: .infinity)
+        .background(
+          RoundedRectangle(cornerRadius: 10).fill(
+            selected ? tint.opacity(0.11) : Color.secondary.opacity(0.065))
+        )
+        .overlay(
+          RoundedRectangle(cornerRadius: 10).stroke(selected ? tint : Color.clear, lineWidth: 1.5)
+        )
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+  }
+  private var needsSelection: Bool {
+    (draft.mode == .download && draft.file == nil)
+      || (draft.mode == .application && draft.appID == nil)
+  }
+  private var actionTitle: String {
+    if active { return "Stop session" }
+    if needsSelection { return draft.mode == .download ? "Choose download…" : "Choose app…" }
+    return draft.mode == .automatic ? "Enable rule" : "Keep Mac awake"
+  }
   private var banner: some View {
     HStack(spacing: 16) {
       VStack(alignment: .leading, spacing: 8) {
@@ -111,31 +158,36 @@ struct KeepAwakePage: View {
             active ? (model.awake ? Color.mint : Color.yellow) : Color.white.opacity(0.65)
           ).frame(width: 7, height: 7)
           Text(
-            active ? (model.awake ? "ACTIVE" : "WAITING") : restrictions == nil ? "READY" : "SETUP"
+            active ? (model.awake ? "KEEPING YOUR MAC AWAKE" : "WAITING") : "KEEP MY MAC AWAKE"
           ).font(
             .system(size: 11, weight: .bold)
           ).tracking(1.3)
         }.foregroundColor(Color.white.opacity(0.86))
-        Text(active ? model.sessionStatus : draft.label).font(
+        Text(
+          active ? model.sessionStatus : (draft.mode == .timer ? "For " + draft.label : draft.label)
+        ).font(
           .system(size: 25, weight: .bold, design: .rounded)
-        ).foregroundColor(.white).lineLimit(2).minimumScaleFactor(0.8)
+        ).foregroundColor(.white).lineLimit(2).truncationMode(.middle).minimumScaleFactor(0.78)
         Button {
           if active {
             model.stopSession("Session stopped. macOS manages idle sleep again.")
+          } else if needsSelection {
+            if draft.mode == .download { model.pickingDownload = true } else { chooseApp() }
           } else {
             model.startSession(draft)
           }
         } label: {
           Label(
-            active ? "Stop session" : draft.mode == .automatic ? "Enable rule" : "Start session",
-            systemImage: active ? "stop.fill" : "play.fill"
+            actionTitle,
+            systemImage: active ? "stop.fill" : needsSelection ? "folder" : "play.fill"
           )
           .font(.system(size: 13, weight: .semibold)).padding(.horizontal, 15).padding(.vertical, 8)
           .foregroundColor(Color(red: 0.16, green: 0.15, blue: 0.4))
           .background(
             RoundedRectangle(cornerRadius: 8).fill(
-              Color.white.opacity(!active && restrictions != nil ? 0.55 : 1)))
-        }.buttonStyle(.plain).disabled(!active && restrictions != nil).padding(.top, 4)
+              Color.white.opacity(!active && !needsSelection && restrictions != nil ? 0.55 : 1)))
+        }.buttonStyle(.plain).disabled(!active && !needsSelection && restrictions != nil).padding(
+          .top, 4)
       }.frame(maxWidth: .infinity, alignment: .leading)
       Spacer(minLength: 180)
     }.padding(.horizontal, 23).padding(.vertical, 18).frame(maxWidth: .infinity)
@@ -198,24 +250,13 @@ struct KeepAwakePage: View {
     model.draft.driveID = values?.volumeUUIDString
     model.draft.driveName = values?.volumeName
   }
-  private func chooseDownload() {
-    let panel = NSOpenPanel()
-    panel.canChooseDirectories = true
-    panel.directoryURL =
-      FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-    panel.prompt = "Watch download"
-    panel.message =
-      "Select an in-progress .download, .crdownload or .part item. Only its presence is checked."
-    guard panel.runModal() == .OK, let url = panel.url else { return }
-    guard ["download", "crdownload", "part"].contains(url.pathExtension.lowercased()) else {
-      model.draft.file = nil
-      model.sessionNote = "Select a .download, .crdownload or .part item."
-      return
-    }
-    model.sessionNote = nil
-    model.draft.file = url
-  }
   @ViewBuilder private var options: some View {
+    if draft.mode == .timer || draft.mode == .until {
+      Picker("End the session", selection: $model.draft.mode) {
+        Text("After a duration").tag(AwakeMode.timer)
+        Text("At a specific time").tag(AwakeMode.until)
+      }.pickerStyle(.segmented).frame(maxWidth: 330)
+    }
     switch draft.mode {
     case .timer:
       HStack(spacing: 8) {
@@ -250,20 +291,40 @@ struct KeepAwakePage: View {
         .foregroundColor(.secondary)
     case .application:
       HStack {
-        Button("Choose app…") { chooseApp() }
-        Text(draft.appName ?? "Select a running app").lineLimit(1)
+        Text("Keep the Mac awake until the selected app quits.").foregroundColor(.secondary)
         Spacer()
+        Menu(draft.appName ?? "Running apps") {
+          ForEach(
+            NSWorkspace.shared.runningApplications.filter {
+              $0.activationPolicy == .regular && $0.bundleIdentifier != nil
+                && $0 != NSRunningApplication.current
+            }.sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") },
+            id: \.processIdentifier
+          ) { app in
+            Button(app.localizedName ?? "App") {
+              model.draft.appID = app.bundleIdentifier
+              model.draft.appName = app.localizedName
+              model.sessionNote = nil
+            }
+          }
+          Divider()
+          Button("Browse…") { chooseApp() }
+        }.frame(width: 175)
       }
-      Text("Start while the app is open. The session ends when it quits.").font(.callout)
-        .foregroundColor(.secondary)
     case .download:
-      HStack {
-        Button("Choose download…") { chooseDownload() }
-        Text(draft.file?.lastPathComponent ?? "No file chosen").lineLimit(1).truncationMode(.middle)
+      HStack(spacing: 10) {
+        Image(systemName: "arrow.down.doc").foregroundColor(.indigo)
+        if let url = draft.file {
+          Text(url.deletingPathExtension().lastPathComponent).lineLimit(1).truncationMode(.middle)
+            .help(url.lastPathComponent)
+          Spacer()
+          Button("Change…") { model.pickingDownload = true }
+        } else {
+          Text("Pick a download in progress. Cancelling or moving it also ends the session.").font(
+            .callout
+          ).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
       }
-      Text(
-        "The session ends when the partial file disappears, including if the download is cancelled."
-      ).font(.callout).foregroundColor(.secondary)
     case .automatic:
       Picker("Start automatically", selection: $model.draft.trigger) {
         ForEach(AwakeTrigger.allCases, id: \.self) { t in Text(t.rawValue).tag(t) }

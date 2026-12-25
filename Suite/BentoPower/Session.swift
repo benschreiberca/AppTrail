@@ -56,7 +56,7 @@ extension PowerModel {
       }
     }
     if config.mode == .download, let url = config.file {
-      i.fileExists = FileManager.default.fileExists(atPath: url.path)
+      i.fileExists = watchedDownload?.matches(url) ?? (PartialDownload(url) != nil)
     }
     if config.mode == .automatic && config.trigger == .display {
       i.externalDisplay = NSScreen.screens.contains { screen in
@@ -75,6 +75,9 @@ extension PowerModel {
     sessionNote = nil
     error = nil
     let now = Date()
+    if config.mode == .download, let url = config.file, let item = PartialDownload(url) {
+      watch(item)
+    }
     let next = config.make(at: now)
     session = next
     reconcile(next, now: now)
@@ -85,6 +88,22 @@ extension PowerModel {
       deadlineTimer = timer
       RunLoop.main.add(timer, forMode: .common)
     }
+  }
+  private func watch(_ item: PartialDownload) {
+    watchedDownload = item
+    // Observe the selected file only. The regular refresh also checks its identity.
+    let fd = open(item.url.path, O_EVTONLY | O_NOFOLLOW | O_CLOEXEC)
+    guard fd >= 0 else { return }
+    let source = DispatchSource.makeFileSystemObjectSource(
+      fileDescriptor: fd,
+      eventMask: [.rename, .delete, .revoke], queue: .main)
+    source.setCancelHandler { close(fd) }
+    source.setEventHandler { [weak self] in
+      guard let self, self.watchedDownload == item else { return }
+      self.refresh()
+    }
+    fileEvents = source
+    source.resume()
   }
   func extendSession() {
     guard let running = session, let end = running.deadline, end > Date() else { return }
@@ -102,6 +121,10 @@ extension PowerModel {
       error = "macOS couldn’t release the sleep request. Stop again or quit BentoPower."
       return
     }
+    fileEvents?.cancel()
+    fileEvents = nil
+    watchedDownload = nil
+    if session?.config.mode == .download { draft.file = nil }
     session = nil
     awake = false
     error = nil
@@ -110,7 +133,13 @@ extension PowerModel {
   func reconcile(_ current: AwakeSession, now: Date) {
     let decision = current.evaluate(input(for: current.config, now: now))
     if case .end(let reason) = decision {
-      stopSession(reason.rawValue)
+      if reason == .fileGone, let item = watchedDownload {
+        stopSession(item.endMessage)
+      } else if reason == .appClosed, awake, let name = current.config.appName {
+        stopSession("\(name) quit. Your Mac can sleep again.")
+      } else {
+        stopSession(reason.rawValue)
+      }
       return
     }
     let requested = decision == .keep
@@ -128,6 +157,9 @@ extension PowerModel {
   var sessionStatus: String {
     guard let current = session else { return "No active session" }
     if !awake { return "Waiting for the trigger" }
+    if current.config.mode == .download || current.config.mode == .application {
+      return current.config.label
+    }
     if let until = current.deadline {
       return "Awake until " + until.formatted(date: .omitted, time: .shortened)
     }

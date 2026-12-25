@@ -87,9 +87,11 @@ struct AwakeConfig {
       if minutes % 60 == 0 { return minutes == 60 ? "1 hour" : "\(minutes/60) hours" }
       return minutes == 1 ? "1 minute" : "\(minutes) minutes"
     case .until: return "Until \(until.formatted(date:.abbreviated,time:.shortened))"
-    case .unlimited: return "Until you stop it"
-    case .application: return "While \(appName ?? "the selected app") is open"
-    case .download: return "Until the partial file disappears"
+    case .unlimited: return "Until I stop it"
+    case .application: return "Until \(appName ?? "an app") quits"
+    case .download:
+      guard let file else { return "Until a download finishes" }
+      return "Until \(file.deletingPathExtension().lastPathComponent) finishes downloading"
     case .automatic: return trigger.rawValue
     }
   }

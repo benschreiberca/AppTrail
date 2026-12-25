@@ -102,7 +102,10 @@ final class PowerDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     if model.session != nil {
       if model.session?.deadline != nil { add("Extend by 15 minutes", #selector(extend)) }
       add("Stop Keep Awake", #selector(stop))
-    } else {
+    } else if !model.pickingDownload {
+      menu.addItem(.separator())
+      add("Until a download finishes…", #selector(download))
+      add("Until an app quits…", #selector(applicationTask))
       menu.addItem(.separator())
       add("Keep Awake on AC", nil)
       for (duration, title) in [
@@ -117,6 +120,17 @@ final class PowerDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     add("Battery Management…", #selector(battery))
     menu.addItem(.separator())
     add("Quit BentoPower", #selector(quit))
+  }
+  @objc func download() {
+    guard model.session == nil else { return }
+    model.draft.mode = .download
+    awake()
+    model.pickingDownload = true
+  }
+  @objc func applicationTask() {
+    guard model.session == nil else { return }
+    model.draft.mode = .application
+    awake()
   }
   @objc func quick(_ sender: NSMenuItem) {
     guard model.session == nil else { return }

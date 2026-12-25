@@ -22,7 +22,7 @@ enum PowerPage: String, CaseIterable {
   var subtitle: String {
     switch self {
     case .plan: return ""
-    case .keep: return "Keep this Mac available for a task, a time window or a recurring routine."
+    case .keep: return "Choose a task. When it ends, your Mac can sleep again."
     case .health: return "Live readings and battery condition reported by this Mac."
     case .history: return "See when your Mac used the adapter or ran on battery."
     case .linux: return "For a laptop running Linux directly, including a Tailscale host."
@@ -42,7 +42,10 @@ enum PowerPage: String, CaseIterable {
   @Published var loading = false
   @Published var clearPrompt = false
   let hold = IdleHold()
-  @Published var draft = AwakeConfig()
+  @Published var draft = AwakeConfig(mode: .download)
+  @Published var pickingDownload = false
+  var watchedDownload: PartialDownload?
+  var fileEvents: DispatchSourceFileSystemObject?
   @Published var session: AwakeSession?
   @Published var sessionNote: String?
   var deadlineTimer: Timer?

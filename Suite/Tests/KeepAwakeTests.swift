@@ -48,6 +48,10 @@ import Foundation
     config.mode = .download
     precondition(config.make(at: now).evaluate(input) == .end(.chooseFile))
     config.file = URL(fileURLWithPath: "/tmp/example.crdownload")
+    guard config.label == "Until example finishes downloading" else {
+      print("FAIL expected a named download action, got", config.label)
+      exit(1)
+    }
     precondition(config.make(at: now).evaluate(input) == .end(.fileGone))
     input.fileExists = true
     precondition(config.make(at: now).evaluate(input) == .keep)
